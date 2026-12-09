@@ -1746,7 +1746,7 @@ body.has-storage-alert{padding-bottom:96px;}
         <div class="chart-head">
           <div class="chart-title">🌍 Ventes par pays</div>
         </div>
-        <div class="chart-sub">Pays lu dans l'adresse de livraison — renseigné automatiquement par les imports eBay et Etsy</div>
+        <div class="chart-sub">D'après le champ <strong>Pays</strong> de chaque facture — déduit de l'adresse à l'import, et corrigeable facture par facture</div>
         <div style="display:flex;flex-wrap:wrap;gap:24px;align-items:flex-start;margin-top:6px">
           <div id="pays-camembert" style="flex:0 0 172px"></div>
           <div id="pays-liste" style="flex:1 1 340px;min-width:0;overflow-x:auto"></div>
@@ -2640,6 +2640,7 @@ body.has-storage-alert{padding-bottom:96px;}
           montants des documents restent intacts, y compris sur les documents verrouillés.
         </p>
         <button class="btn" onclick="relierToutesLesLignes()">🔗 Recalculer les rattachements d'articles</button>
+        <button class="btn" onclick="recalculerPays()">🌍 Compléter le pays des factures</button>
       </div>
 
       <div class="card-title" style="color:var(--red)"><span class="ct-icon">🗑</span> Zone de danger — Réinitialisation sélective</div>
@@ -3161,7 +3162,7 @@ function nextId(){return Date.now()*1000+((_idCounter++)%1000);}
 //    mineur   : nouvelle fonctionnalité
 //    correctif: correction de bug
 // ══════════════════════════════════════════════════════════
-const APP_VERSION = '1.14.3';
+const APP_VERSION = '1.14.4';
 const APP_DATE    = '2026-12-09';
 
 const DATA_VERSION = 1; // ← incrémenter à chaque changement de schéma
@@ -3186,6 +3187,12 @@ function migrateInvoice(i) {
   if (!Array.isArray(i.pieces))          i.pieces  = [];
   if (!i.platRef)                        i.platRef = '';
   if (!i.notes)                          i.notes   = '';
+  // Pays : déduit de l'adresse de livraison pour l'historique déjà saisi.
+  // Seules les valeurs absentes sont renseignées — un choix explicite de
+  // l'utilisateur n'est jamais écrasé.
+  if (i.type !== 'achat' && !String(i.pays||'').trim()) {
+    i.pays = deduirePays(i.tierAddr) || '';
+  }
   if (!Number.isInteger(+i.id))          i.id      = Math.round(+i.id) || nextId();
   i.lines.forEach(l => {
     if (l.qty   == null) l.qty   = 1;
@@ -4475,8 +4482,11 @@ function renderInvoiceForm(type){
       </div>
       <div class="form-group" style="margin-bottom:10px">
         <label>Adresse</label>
-        <textarea id="f-tier-addr" rows="2" placeholder="Adresse…" ${isLocked?'readonly':''}>${esc(S.tierAddr||'')}</textarea>
+        <textarea id="f-tier-addr" rows="2" placeholder="Adresse…" ${isLocked?'readonly':''} ${isVente?`onblur="onAdressePays('${type}')"`:''}>${esc(S.tierAddr||'')}</textarea>
       </div>
+      ${isVente
+        ?`<div class="form-group" style="margin-bottom:10px"><label>Pays</label><select id="f-pays" ${isLocked?'disabled':''}>${optionsPays(S.pays||'')}</select></div>`
+        :''}
       ${isVente
         ?`<div class="form-group"><label>Canal de vente</label><select id="f-platform" onchange="updateInvTotals('${type}')" ${isLocked?'disabled':''}><option value="">— Vente directe —</option>${platformsOpts}</select></div>`
         :`<div class="form-group"><label>Réf. fournisseur</label><input type="text" id="f-platform" value="${esc(S.platform||'')}" placeholder="N° facture fournisseur…" ${isLocked?'readonly':''}></div>`}
@@ -4995,7 +5005,7 @@ function onDocTypeChange(type){
 
 async function resetInvoice(type){
   if(INV[type].lines.length&&!await askConfirm('Réinitialiser ce document ?\n\nLes lignes saisies seront perdues.',{title:'Réinitialiser',okLabel:'Réinitialiser',danger:true}))return;
-  INV[type]={lines:[],editId:null,tier:'',tierAddr:'',num:nextNum(type),date:today(),ech:addDays(today(),30),tva:(params.tvaDefault!=null?params.tvaDefault:20),status:params.defaultStatus||'brouillon',notes:'',platform:'',platRef:'',remb:0,docType:'facture',pieces:[]};
+  INV[type]={lines:[],editId:null,tier:'',tierAddr:'',pays:'',num:nextNum(type),date:today(),ech:addDays(today(),30),tva:(params.tvaDefault!=null?params.tvaDefault:20),status:params.defaultStatus||'brouillon',notes:'',platform:'',platRef:'',remb:0,docType:'facture',pieces:[]};
   if(type==='vente')renderInvoiceForm('vente');
   else renderInvoiceForm('achat');
 }
@@ -5007,6 +5017,8 @@ function readInvoiceForm(type){
   return{
     type,tier:tierName,
     tierAddr:(fEl(type,'f-tier-addr')||{}).value||'',
+    pays:(fEl(type,'f-pays')||{}).value||
+         (type==='vente'?(deduirePays((fEl(type,'f-tier-addr')||{}).value||'')||''):''),
     num:(fEl(type,'f-num')||{}).value||'',
     date:(fEl(type,'f-date')||{}).value||today(),
     ech:(fEl(type,'f-ech')||{}).value||'',
@@ -5046,7 +5058,7 @@ function saveInvoice(type){
     notify('Facture enregistrée !');
   }
   persist();
-  INV[type]={lines:[],editId:null,tier:'',tierAddr:'',num:nextNum(type),date:today(),ech:addDays(today(),30),tva:(params.tvaDefault!=null?params.tvaDefault:20),status:params.defaultStatus||'brouillon',notes:'',platform:'',platRef:'',remb:0,docType:'facture',pieces:[]};
+  INV[type]={lines:[],editId:null,tier:'',tierAddr:'',pays:'',num:nextNum(type),date:today(),ech:addDays(today(),30),tva:(params.tvaDefault!=null?params.tvaDefault:20),status:params.defaultStatus||'brouillon',notes:'',platform:'',platRef:'',remb:0,docType:'facture',pieces:[]};
   go(type==='vente'?'ventes':'achats');
 }
 
@@ -6459,9 +6471,11 @@ function ublIdentite(src){
 
 // Construit un bloc <cac:Party>. L'ordre des éléments est imposé par le
 // schéma UBL : en changer un suffit à faire rejeter la facture.
-function ublParty(ident,nom,adresse,contact,indent){
+function ublParty(ident,nom,adresse,contact,indent,paysForce){
   const i=indent, i2=i+'  ', i3=i2+'  ', i4=i3+'  ';
   const a=ublAdresse(adresse);
+  // Le pays saisi sur la facture l'emporte sur celui lu dans l'adresse.
+  if(paysForce&&PAYS_NOMS[paysForce])a.pays=paysForce;
   const out=[];
   out.push(i+'<cac:Party>');
   const routage=ident.siret||ident.siren;
@@ -6639,7 +6653,8 @@ function ublGenerer(inv){
 
   X.push('  <cac:AccountingCustomerParty>');
   ublParty(idc,inv.tier||'',(t&&t.adresse)||inv.tierAddr||'',
-           t?{nom:t.contact||'',tel:t.tel||'',email:t.email||''}:null,'    ').forEach(l=>X.push(l));
+           t?{nom:t.contact||'',tel:t.tel||'',email:t.email||''}:null,'    ',
+           paysDeFacture(inv)||'').forEach(l=>X.push(l));
   X.push('  </cac:AccountingCustomerParty>');
 
   const moyen=ublMoyenPaiement(inv);
@@ -7299,6 +7314,7 @@ function processGenericRows(rows,platform){
     invoices.push({
       id:nextId(),type:'vente',
       tier:buyerName,tierAddr:buyerAddr,
+      pays:codePaysSegment(first['Pays livraison'])||deduirePays(buyerAddr)||'',
       num:allocNum('vente'),date:dateStr,ech:addDays(dateStr,30),
       tva,status:validStatus,notes:'',
       platform,remb:0,lines,importRef:dedupeKey
@@ -7916,6 +7932,11 @@ function detecterPays(txt){
     const c=codePaysSegment(segs[i]);
     if(c)return c;
   }
+  // Code ISO collé en fin d'adresse, en majuscules : c'est la forme qu'eBay
+  // emploie (« Tourcoing 59200 FR »). On exige les majuscules et la position
+  // finale, sans quoi le « de » de « rue de la Paix » deviendrait l'Allemagne.
+  const codeFinal=brut.trim().match(/(?:^|[\s,])([A-Z]{2})\s*$/);
+  if(codeFinal&&PAYS_NOMS[codeFinal[1]])return codeFinal[1];
   // Rien d'isolé : le pays est collé au reste, comme dans l'export eBay.
   // On balaie de la fin vers le début, en privilégiant les noms composés
   // pour que « etats unis » l'emporte sur « unis ».
@@ -7930,11 +7951,70 @@ function detecterPays(txt){
   return null;
 }
 
+// Repli assumé : une adresse sans aucun pays mais portant un code postal à
+// cinq chiffres est réputée française. C'est le format français, et ces
+// adresses sont en pratique les ventes directes saisies à la main. Une
+// adresse allemande ou espagnole privée de son pays y échapperait — mais les
+// imports eBay et Etsy, eux, portent toujours le pays.
+function paysParDefautCP(txt){
+  return /(?:^|[^0-9])\d{5}(?:[^0-9]|$)/.test(String(txt==null?'':txt))?'FR':null;
+}
+
+// Déduction complète, repli compris. detecterPays reste strict de son côté :
+// il sert là où il vaut mieux ne rien conclure que conclure à tort.
+function deduirePays(txt){
+  return detecterPays(txt)||paysParDefautCP(txt);
+}
+
+// France en tête, le reste par ordre alphabétique français.
+function optionsPays(sel){
+  const choisi=String(sel||'');
+  const ligne=c=>'<option value="'+c+'"'+(c===choisi?' selected':'')+'>'+
+    PAYS_NOMS[c][1]+' '+esc(PAYS_NOMS[c][0])+'</option>';
+  const autres=Object.keys(PAYS_NOMS).filter(c=>c!=='FR')
+    .sort((a,b)=>PAYS_NOMS[a][0].localeCompare(PAYS_NOMS[b][0],'fr'));
+  return '<option value=""'+(choisi?'':' selected')+'>— Non précisé —</option>'+
+         ligne('FR')+autres.map(ligne).join('');
+}
+
+// Appelé quand l'utilisateur quitte le champ adresse : on ne propose un pays
+// que si la case est encore vide, pour ne jamais écraser un choix explicite.
+function onAdressePays(type){
+  const sel=fEl(type,'f-pays'), adr=fEl(type,'f-tier-addr');
+  if(!sel||!adr||sel.value)return;
+  const c=deduirePays(adr.value);
+  if(c&&PAYS_NOMS[c])sel.value=c;
+}
+
+// Remplit le pays des factures de vente qui n'en ont pas encore. Idempotent :
+// une valeur déjà saisie n'est jamais touchée.
+function remplirPaysManquants(){
+  let n=0;
+  invoices.forEach(inv=>{
+    if(inv.type!=='vente')return;
+    if(String(inv.pays||'').trim())return;
+    const c=deduirePays(inv.tierAddr);
+    if(c){inv.pays=c;n++;}
+  });
+  return n;
+}
+
+function recalculerPays(){
+  const n=remplirPaysManquants();
+  if(n){ persist(); renderInvoices('vente'); }
+  notify(n?(n+' facture(s) complétée(s) avec leur pays.')
+          :'Aucune facture à compléter : toutes portent déjà un pays reconnu.');
+  try{ renderPaysVentes(); }catch(e){}
+}
+
 // L'adresse portée par la facture prime : c'est celle de la livraison au
 // moment de la vente. La fiche client ne sert que de repli.
 function paysDeFacture(inv){
   if(!inv)return null;
-  const direct=detecterPays(inv.tierAddr);
+  // Le champ saisi fait foi : c'est lui que l'utilisateur peut corriger.
+  const saisi=String(inv.pays||'').trim().toUpperCase();
+  if(saisi&&PAYS_NOMS[saisi])return saisi;
+  const direct=deduirePays(inv.tierAddr);
   if(direct)return direct;
   const nom=String(inv.tier||'').trim().toLowerCase();
   if(!nom)return null;
@@ -8045,7 +8125,7 @@ function renderPaysVentes(){
     const inconnu=lignes.find(l=>l.code===PAYS_INCONNU);
     const nbPays=lignes.filter(l=>l.code!==PAYS_INCONNU).length;
     const bouts=[`${nbPays} pays identifié${nbPays>1?'s':''} sur ${lignes.reduce((s,l)=>s+l.nb,0)} vente(s).`];
-    if(inconnu)bouts.push(`${inconnu.nb} vente(s) sans pays reconnaissable dans l'adresse de livraison — souvent des ventes directes saisies à la main.`);
+    if(inconnu)bouts.push(`${inconnu.nb} vente(s) sans pays : ouvrez la facture et renseignez le champ Pays, ou utilisez « Compléter le pays des factures » dans Données.`);
     elNote.textContent=bouts.join(' ');
   }
 }
@@ -8829,7 +8909,8 @@ function importEbay(text){
       return lineSet;
     }).flat();
     const invNum=allocNum('vente');
-    invoices.push({id:nextId(),type:'vente',tier:buyerName,tierAddr:`${refRow[COL.buyerCity]||''} ${refRow[COL.buyerZip]||''} ${refRow[COL.buyerCountry]||''}`.trim(),num:invNum,date:dateStr,ech:addDays(dateStr,30),tva:0,status:params.defaultStatus||'brouillon',notes:'',platform:'Ebay',platRef:orderId,remb:refundByOrder[orderId]||0,lines,importRef:dedupeKey});
+    invoices.push({id:nextId(),type:'vente',tier:buyerName,tierAddr:`${refRow[COL.buyerCity]||''} ${refRow[COL.buyerZip]||''} ${refRow[COL.buyerCountry]||''}`.trim(),pays:codePaysSegment(refRow[COL.buyerCountry])||deduirePays(`${refRow[COL.buyerCity]||''} ${refRow[COL.buyerZip]||''} ${refRow[COL.buyerCountry]||''}`)||'',
+      num:invNum,date:dateStr,ech:addDays(dateStr,30),tva:0,status:params.defaultStatus||'brouillon',notes:'',platform:'Ebay',platRef:orderId,remb:refundByOrder[orderId]||0,lines,importRef:dedupeKey});
     if(refundByOrder[orderId])newRefunds++;
     importedRefsSet.add(dedupeKey);
     newSales++;
@@ -9006,7 +9087,7 @@ function importEtsy(text){
         shippingAdded.add(orderId);
       }
     });
-    invoices.push({id:nextId(),type:'vente',tier:buyerName,tierAddr:buyerAddr,num:allocNum('vente'),date:dateStr,ech:addDays(dateStr,30),tva:0,status:params.defaultStatus||'brouillon',notes:`Commande Etsy #${orderId}`,platform:'Etsy',platRef:orderId,remb:0,lines,importRef:dedupeKey});
+    invoices.push({id:nextId(),type:'vente',tier:buyerName,tierAddr:buyerAddr,pays:deduirePays(buyerAddr)||'',num:allocNum('vente'),date:dateStr,ech:addDays(dateStr,30),tva:0,status:params.defaultStatus||'brouillon',notes:`Commande Etsy #${orderId}`,platform:'Etsy',platRef:orderId,remb:0,lines,importRef:dedupeKey});
     importedRefsSet.add(dedupeKey);
     newSales++;
   });
@@ -11260,7 +11341,9 @@ ligne, vous est signalé — à vous de le supprimer ou non depuis le catalogue.
 <p><strong>Donut</strong> — répartition CA par canal ou attribut. <strong>CA cumulé</strong> — courbes d'évolution par série. <strong>CA mensuel</strong> — histogramme empilé non cumulé. <strong>Activité</strong> — nombre de ventes et articles par mois. <strong>Tops</strong> — meilleurs articles, clients (CA et quantité), répartition par attribut.</p>
 <h4>Ventes par pays</h4>
 <p>En bas de page, un <strong>camembert</strong> et une <strong>liste détaillée</strong> : nombre de ventes, d'articles, part du chiffre d'affaires et CA HT par pays. La carte suit les filtres de la page.</p>
-<p>Le pays n'est pas un champ de saisie : il est <strong>lu dans l'adresse de livraison</strong>, renseignée automatiquement par les imports eBay et Etsy. Les noms français, anglais et les codes ISO sont reconnus. Une adresse où aucun pays n'apparaît est comptée en <strong>Indéterminé</strong> — le plus souvent vos ventes directes saisies à la main — plutôt que rattachée à un pays au hasard.</p>
+<p>La statistique s'appuie sur le <strong>champ Pays</strong> de chaque facture, dans le bloc client. Ce champ est renseigné automatiquement : à l'import, et par déduction depuis l'adresse de livraison pour les factures déjà saisies. Vous pouvez le corriger sur n'importe quelle facture, et votre choix ne sera jamais réécrit.</p>
+<p>La déduction reconnaît les noms français et anglais, les variantes locales et les codes ISO, y compris collés en fin d'adresse comme le fait eBay (« Tourcoing 59200 FR »). À défaut de tout pays, une adresse portant un <strong>code postal à cinq chiffres</strong> est réputée française. Une adresse qui n'offre aucun de ces indices reste en <strong>Indéterminé</strong> plutôt que d'être rattachée au hasard.</p>
+<p>Le bouton <strong>Compléter le pays des factures</strong>, dans Données, relance cette déduction sur tout l'historique — utile après avoir corrigé des adresses en nombre ou importé une ancienne sauvegarde.</p>
 <p>Le camembert nomme les sept premiers pays et regroupe le reste sous « Autres pays » ; la liste, elle, les montre tous.</p>
 <h4>Export PDF</h4>
 <p>Le bouton <strong>Exporter PDF</strong> génère un rapport complet avec les filtres actifs, les KPIs, tous les graphes et les tops. S'ouvre dans un nouvel onglet pour impression. La carte des ventes par pays n'y figure pas encore.</p>`
@@ -11440,6 +11523,29 @@ un bandeau vous propose de l'appliquer \u2014 vous choisissez le moment.
 Vos donn\u00e9es ne sont jamais affect\u00e9es : elles restent sur votre appareil et sont
 migr\u00e9es automatiquement si le format \u00e9volue.
 </p>
+
+<h4>1.14.4 &mdash; 9 décembre 2026</h4>
+<p><strong>Un champ Pays sur les factures de vente</strong></p>
+<p>Le pays n'existait nulle part en propre : il était relu dans l'adresse à chaque
+besoin. Il devient un champ à part entière du bloc client, que vous pouvez corriger,
+et sur lequel s'appuient désormais les statistiques comme l'export UBL.</p>
+<ul>
+<li><strong>Liste déroulante de 72 pays</strong>, France en tête. Le champ se remplit seul
+quand vous quittez la zone d'adresse, mais seulement s'il est encore vide : un choix
+explicite n'est jamais écrasé</li>
+<li><strong>Vos factures déjà saisies sont complétées au chargement</strong>, sans action de
+votre part. Un bouton « Compléter le pays des factures » dans Données relance la
+déduction sur tout l'historique</li>
+<li><strong>Correction importante</strong> : eBay écrit le pays en code collé à la fin de
+l'adresse (« Tourcoing 59200 FR »). Ce format n'était pas reconnu, et les ventes eBay
+seraient presque toutes tombées en « Indéterminé » dans les statistiques par pays</li>
+<li>À défaut de tout pays, une adresse portant un <strong>code postal à cinq chiffres</strong>
+est réputée française. Sans aucun de ces indices, le champ reste vide plutôt que faux</li>
+<li>Les imports eBay, Etsy et Excel renseignent le champ à la création de la facture</li>
+<li><strong>Export UBL</strong> : le code pays de l'acheteur vient de ce champ. Une adresse
+comme « Rue Haute 3, 1000 Bruxelles », qui ne porte ni nom de pays ni code à cinq
+chiffres, partait jusqu'ici en France dans le XML</li>
+</ul>
 
 <h4>1.14.3 &mdash; 9 décembre 2026</h4>
 <p><strong>Facture électronique et e-reporting</strong></p>

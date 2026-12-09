@@ -3162,7 +3162,7 @@ function nextId(){return Date.now()*1000+((_idCounter++)%1000);}
 //    mineur   : nouvelle fonctionnalité
 //    correctif: correction de bug
 // ══════════════════════════════════════════════════════════
-const APP_VERSION = '1.14.4';
+const APP_VERSION = '1.14.5';
 const APP_DATE    = '2026-12-09';
 
 const DATA_VERSION = 1; // ← incrémenter à chaque changement de schéma
@@ -8068,6 +8068,51 @@ function camembertPaysSVG(parts){
   return `<svg viewBox="0 0 ${SZ} ${SZ}" width="${SZ}" height="${SZ}" xmlns="http://www.w3.org/2000/svg" style="flex-shrink:0">${paths}</svg>`;
 }
 
+// ── Zones commerciales ───────────────────────────────────────────────────
+// Les 27 États membres. Les départements d'outre-mer comptent avec la France :
+// ils en font partie, même si la TVA les traite à part. La Nouvelle-Calédonie
+// et la Polynésie sont des PTOM et relèvent du reste du monde.
+// La France est isolée : c'est le marché intérieur, et la mêler à l'export
+// européen rendrait le sous-total UE illisible. Les départements d'outre-mer
+// comptent avec elle, puisqu'ils en font partie.
+const ZONE_FRANCE=['FR','RE','GP','MQ','GF'];
+// Les 26 autres États membres.
+const ZONE_UE=['AT','BE','BG','HR','CY','CZ','DK','EE','FI','DE','GR','HU',
+  'IE','IT','LV','LT','LU','MT','NL','PL','PT','RO','SK','SI','ES','SE'];
+// Europe géographique hors Union. Monaco y figure bien qu'il relève du
+// territoire de TVA français, et la Turquie bien qu'elle soit à cheval.
+const ZONE_EUROPE=['GB','CH','NO','IS','MC','RS','UA','RU','TR'];
+const ZONES=[
+  {cle:'FR',    label:'France'},
+  {cle:'UE',    label:'Union européenne hors France'},
+  {cle:'EUR',   label:'Europe hors UE'},
+  {cle:'MONDE', label:'Reste du monde'},
+];
+
+function zoneDe(code){
+  if(!code||code===PAYS_INCONNU)return null;
+  if(ZONE_FRANCE.indexOf(code)>=0)return 'FR';
+  if(ZONE_UE.indexOf(code)>=0)return 'UE';
+  if(ZONE_EUROPE.indexOf(code)>=0)return 'EUR';
+  return 'MONDE';
+}
+
+// Regroupe les lignes par zone, en conservant leur ordre d'arrivée — déjà
+// trié par chiffre d'affaires décroissant. Les ventes sans pays ne sont
+// rattachées à aucune zone : les ranger dans « Reste du monde » laisserait
+// croire à de l'export là où il n'y a qu'une adresse incomplète.
+function ventesParZone(lignes){
+  const par={};
+  ZONES.forEach(z=>{par[z.cle]={cle:z.cle,label:z.label,pays:[],ht:0,nb:0,qte:0};});
+  const inconnu=[];
+  (lignes||[]).forEach(l=>{
+    const c=zoneDe(l.code);
+    if(!c){inconnu.push(l);return;}
+    par[c].pays.push(l); par[c].ht+=l.ht; par[c].nb+=l.nb; par[c].qte+=l.qte;
+  });
+  return {zones:ZONES.map(z=>par[z.cle]).filter(z=>z.pays.length),inconnu:inconnu};
+}
+
 function renderPaysVentes(){
   const elGraphe=document.getElementById('pays-camembert');
   const elListe=document.getElementById('pays-liste');
@@ -8100,18 +8145,42 @@ function renderPaysVentes(){
     const i=visibles.findIndex(v=>v.code===code);
     return i>=0?platformColor(nomPays(code),i):'var(--ivory3)';
   };
-  const corps=lignes.map(l=>{
-    const pct=totalHT>0?Math.round(l.ht/totalHT*100):0;
-    return `<tr>
-      <td style="white-space:nowrap">
+  const NUM='text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap';
+  const part=v=>totalHT>0?Math.round(v/totalHT*100):0;
+
+  const lignePays=l=>`<tr>
+      <td style="white-space:nowrap;padding-left:18px">
         <span style="display:inline-block;width:8px;height:8px;border-radius:50%;background:${couleurDe(l.code)};margin-right:7px"></span>
         <span style="margin-right:5px">${drapeauPays(l.code)}</span>${esc(nomPays(l.code))}</td>
-      <td style="text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap">${l.nb}</td>
-      <td style="text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap">${l.qte}</td>
-      <td style="text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap;color:var(--ink4)">${pct} %</td>
-      <td style="text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap;font-weight:600">${fmt(l.ht)}</td>
+      <td style="${NUM}">${l.nb}</td>
+      <td style="${NUM}">${l.qte}</td>
+      <td style="${NUM};color:var(--ink4)">${part(l.ht)} %</td>
+      <td style="${NUM};font-weight:600">${fmt(l.ht)}</td>
     </tr>`;
-  }).join('');
+
+  const enTeteZone=label=>`<tr>
+      <td colspan="5" style="padding-top:15px;padding-bottom:3px;border-bottom:none;
+        font-size:10px;font-weight:700;text-transform:uppercase;letter-spacing:.07em;
+        color:var(--ink4)">${esc(label)}</td>
+    </tr>`;
+
+  const sousTotal=z=>`<tr style="background:var(--ivory2,rgba(0,0,0,.025))">
+      <td style="white-space:nowrap;font-weight:700">Sous-total ${esc(z.label)}</td>
+      <td style="${NUM};font-weight:700">${z.nb}</td>
+      <td style="${NUM};font-weight:700">${z.qte}</td>
+      <td style="${NUM};font-weight:700;color:var(--ink3)">${part(z.ht)} %</td>
+      <td style="${NUM};font-weight:700">${fmt(z.ht)}</td>
+    </tr>`;
+
+  const groupes=ventesParZone(lignes);
+  let corps=groupes.zones.map(z=>
+    enTeteZone(z.label)+z.pays.map(lignePays).join('')+
+    // Un sous-total sous une zone d'un seul pays ne ferait que répéter la ligne.
+    (z.pays.length>1?sousTotal(z):'')).join('');
+  // Les ventes sans pays restent à part, sous aucun sous-total.
+  if(groupes.inconnu.length){
+    corps+=enTeteZone('Hors zone')+groupes.inconnu.map(lignePays).join('');
+  }
   elListe.innerHTML=`<table class="tbl" style="width:100%">
     <thead><tr>
       <th>Pays</th>
@@ -11345,6 +11414,9 @@ ligne, vous est signalé — à vous de le supprimer ou non depuis le catalogue.
 <p>La déduction reconnaît les noms français et anglais, les variantes locales et les codes ISO, y compris collés en fin d'adresse comme le fait eBay (« Tourcoing 59200 FR »). À défaut de tout pays, une adresse portant un <strong>code postal à cinq chiffres</strong> est réputée française. Une adresse qui n'offre aucun de ces indices reste en <strong>Indéterminé</strong> plutôt que d'être rattachée au hasard.</p>
 <p>Le bouton <strong>Compléter le pays des factures</strong>, dans Données, relance cette déduction sur tout l'historique — utile après avoir corrigé des adresses en nombre ou importé une ancienne sauvegarde.</p>
 <p>Le camembert nomme les sept premiers pays et regroupe le reste sous « Autres pays » ; la liste, elle, les montre tous.</p>
+<p>La liste est découpée en quatre zones, chacune avec son <strong>sous-total</strong> : <strong>France</strong> — isolée, car c'est le marché intérieur et la mêler à l'export rendrait le sous-total européen illisible — puis <strong>Union européenne hors France</strong> (les 26 autres États membres), <strong>Europe hors UE</strong> (Royaume-Uni, Suisse, Norvège, Islande, Monaco, Serbie, Ukraine, Russie, Turquie) et <strong>Reste du monde</strong>. Les départements d'outre-mer comptent avec la France.</p>
+<p>Une zone ne comptant qu'un seul pays n'affiche pas de sous-total : il ne ferait que répéter la ligne au-dessus.</p>
+<p class="doc-note">Les ventes dont le pays n'a pas pu être déterminé sont rangées à part, sous « Hors zone », et n'entrent dans aucun sous-total : les compter dans le Reste du monde laisserait croire à de l'export là où il n'y a qu'une adresse incomplète.</p>
 <h4>Export PDF</h4>
 <p>Le bouton <strong>Exporter PDF</strong> génère un rapport complet avec les filtres actifs, les KPIs, tous les graphes et les tops. S'ouvre dans un nouvel onglet pour impression. La carte des ventes par pays n'y figure pas encore.</p>`
   },
@@ -11523,6 +11595,22 @@ un bandeau vous propose de l'appliquer \u2014 vous choisissez le moment.
 Vos donn\u00e9es ne sont jamais affect\u00e9es : elles restent sur votre appareil et sont
 migr\u00e9es automatiquement si le format \u00e9volue.
 </p>
+
+<h4>1.14.5 &mdash; 9 décembre 2026</h4>
+<p><strong>Sous-totaux par zone dans les ventes par pays</strong></p>
+<ul>
+<li>La liste est découpée en quatre sections, chacune avec son sous-total :
+<strong>France</strong>, <strong>Union européenne hors France</strong> (les 26 autres États
+membres), <strong>Europe hors UE</strong> et <strong>Reste du monde</strong></li>
+<li>La <strong>France est isolée</strong> : c'est le marché intérieur, et la mêler à l'export
+européen rendait le sous-total illisible. Les départements d'outre-mer comptent avec elle</li>
+<li>Les ventes dont le pays n'a pas pu être déterminé sont rangées <strong>hors zone</strong> et
+n'entrent dans aucun sous-total : les verser dans le Reste du monde laisserait croire à de
+l'export là où il n'y a qu'une adresse incomplète</li>
+<li>Une zone ne comptant qu'un seul pays n'affiche pas de sous-total, qui ne ferait que
+répéter la ligne au-dessus</li>
+<li>Le camembert reste une répartition par pays</li>
+</ul>
 
 <h4>1.14.4 &mdash; 9 décembre 2026</h4>
 <p><strong>Un champ Pays sur les factures de vente</strong></p>

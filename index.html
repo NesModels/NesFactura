@@ -1152,6 +1152,21 @@ body.has-storage-alert{padding-bottom:96px;}
   </div>
 </div>
 
+<!-- ═══ FACTURE ÉLECTRONIQUE : CONTRÔLE AVANT EXPORT ═══ -->
+<div class="overlay" id="modal-ubl">
+  <div class="modal">
+    <div class="modal-title">Facture électronique — contrôle</div>
+    <p style="font-size:13px;color:var(--ink3);line-height:1.7;margin:-8px 0 14px">
+      Ce que votre plateforme agréée vérifiera à la réception du fichier.
+    </p>
+    <div id="ubl-rapport"></div>
+    <div class="modal-footer">
+      <button class="btn" onclick="closeModal('modal-ubl')">Fermer</button>
+      <button class="btn btn-primary" id="ubl-btn-dl" onclick="ublConfirmerTelechargement()">⬇ Télécharger le XML</button>
+    </div>
+  </div>
+</div>
+
 <div id="nav-scrim" onclick="closeMobileNav()"></div>
 
 <!-- ═══ SÉLECTEUR D'ARTICLE (mobile) ═══ -->
@@ -1726,6 +1741,19 @@ body.has-storage-alert{padding-bottom:96px;}
         </div>
       </div>
 
+      <!-- VENTES PAR PAYS -->
+      <div class="chart-card">
+        <div class="chart-head">
+          <div class="chart-title">🌍 Ventes par pays</div>
+        </div>
+        <div class="chart-sub">Pays lu dans l'adresse de livraison — renseigné automatiquement par les imports eBay et Etsy</div>
+        <div style="display:flex;flex-wrap:wrap;gap:24px;align-items:flex-start;margin-top:6px">
+          <div id="pays-camembert" style="flex:0 0 172px"></div>
+          <div id="pays-liste" style="flex:1 1 340px;min-width:0;overflow-x:auto"></div>
+        </div>
+        <div id="pays-note" style="font-size:11px;color:var(--ink4);line-height:1.6;margin-top:12px"></div>
+      </div>
+
     </div><!-- /grille stats -->
 
   </div>
@@ -2272,6 +2300,24 @@ body.has-storage-alert{padding-bottom:96px;}
         <div class="card-title"><span class="ct-icon">📝</span> Paramètres facturation</div>
         <div class="form-row">
           <div class="form-group"><label>TVA par défaut (%)</label><input type="number" id="p-tva-def" value="20" min="0" max="100" step="0.1" style="width:100px"></div>
+          <div class="form-group"><label>Régime de TVA</label>
+            <select id="p-tva-regime" style="width:260px">
+              <option value="">— À préciser —</option>
+              <option value="normal">Assujetti à la TVA</option>
+              <option value="franchise">Franchise en base (art. 293 B)</option>
+            </select>
+          </div>
+          <div class="form-group"><label>Encaissement habituel</label>
+            <select id="p-paiement" style="width:190px">
+              <option value="">— Non précisé —</option>
+              <option value="virement">Virement</option>
+              <option value="carte">Carte bancaire</option>
+              <option value="enligne">Paiement en ligne</option>
+              <option value="cheque">Chèque</option>
+              <option value="especes">Espèces</option>
+              <option value="prelevement">Prélèvement SEPA</option>
+            </select>
+          </div>
           <div class="form-group"><label>Statut par défaut des documents</label>
             <select id="p-default-status" style="width:160px">
               <option value="brouillon">Brouillon</option>
@@ -2394,6 +2440,71 @@ body.has-storage-alert{padding-bottom:96px;}
         </div>
       </div>
     </div>
+    <div class="card" style="margin-top:0;border-left:3px solid var(--gold)">
+      <div class="card-title"><span class="ct-icon">🏛</span> e-reporting — ventes aux particuliers</div>
+      <p style="font-size:13px;color:var(--ink3);margin-bottom:14px;line-height:1.7">
+        À partir du <strong>1<sup>er</sup> septembre 2027</strong>, les TPE, PME et micro-entreprises
+        doivent transmettre à l'administration les données de leurs ventes aux particuliers —
+        <strong>y compris en franchise de TVA</strong>, et y compris pour les ventes passées par une
+        marketplace : l'obligation porte sur le vendeur, pas sur le canal. eBay ou Etsy ne peuvent
+        déclarer que leur propre part ; c'est à vous de consolider.
+      </p>
+      <p style="font-size:13px;color:var(--ink3);margin-bottom:16px;line-height:1.7">
+        Cet écran produit le jeu de données attendu : des agrégats journaliers, base HT et TVA
+        ventilées par taux, <strong>sans aucun détail nominatif</strong>. Il ne transmet rien —
+        l'envoi passe obligatoirement par une plateforme agréée, que vous choisissez.
+      </p>
+      <div style="display:flex;gap:10px;flex-wrap:wrap;align-items:flex-end;margin-bottom:14px">
+        <div class="form-group" style="margin-bottom:0">
+          <label>Exercice</label>
+          <select id="erep-annee" style="width:110px" onchange="renderEreporting()"></select>
+        </div>
+        <div class="form-group" style="margin-bottom:0">
+          <label>Régime de TVA</label>
+          <select id="erep-regime" style="width:230px" onchange="renderEreporting()">
+            <option value="franchise">Franchise en base de TVA</option>
+            <option value="simplifie">Régime simplifié</option>
+            <option value="reel">Réel normal (trimestriel)</option>
+          </select>
+        </div>
+        <button class="btn" onclick="renderEreporting()">Actualiser</button>
+      </div>
+      <div id="erep-table" style="overflow-x:auto"></div>
+      <div id="erep-note" style="font-size:12px;color:var(--ink4);line-height:1.7;margin-top:12px"></div>
+      <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:14px">
+        <button class="btn btn-primary" onclick="erepExportCSV()">⬇ CSV des agrégats journaliers</button>
+        <button class="btn" onclick="erepExportRecap()">🖨 Récapitulatif par période</button>
+      </div>
+    </div>
+
+    <div class="card" style="margin-top:0">
+      <div class="card-title"><span class="ct-icon">🧾</span> Facture électronique — export UBL 2.1</div>
+      <p style="font-size:13px;color:var(--ink3);margin-bottom:10px;line-height:1.7">
+        Vos ventes à des <strong>professionnels</strong> doivent circuler au format structuré,
+        via une plateforme agréée par la DGFiP. NesFactura produit le fichier ; votre plateforme
+        l'achèmine. <strong style="color:var(--ink2)">NesFactura n'est pas une plateforme agréée</strong>
+        et n'a pas à l'être : la réglementation distingue le logiciel qui produit la facture de
+        l'opérateur qui la transmet.
+      </p>
+      <p style="font-size:13px;color:var(--ink3);margin-bottom:16px;line-height:1.7">
+        Le format retenu est <strong>UBL 2.1, profil EN 16931</strong>, l'un des trois admis par
+        le socle avec le CII et Factur-X. Les ventes à des particuliers n'apparaissent pas ici :
+        elles relèvent de l'e-reporting ci-dessus.
+      </p>
+      <div style="display:flex;gap:10px;flex-wrap:wrap;align-items:flex-end;margin-bottom:14px">
+        <div class="form-group" style="margin-bottom:0">
+          <label>Exercice</label>
+          <select id="ubl-annee" style="width:110px" onchange="renderUblConformite()"></select>
+        </div>
+        <button class="btn" onclick="renderUblConformite()">Actualiser</button>
+      </div>
+      <div id="ubl-table" style="overflow-x:auto"></div>
+      <div id="ubl-note" style="font-size:12px;color:var(--ink4);line-height:1.7;margin-top:12px"></div>
+      <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:14px">
+        <button class="btn btn-primary" onclick="ublExportLot()">⬇ Toutes les factures conformes</button>
+      </div>
+    </div>
+
     <div class="card" style="margin-top:0">
       <div class="card-title"><span class="ct-icon">📊</span> Export CSV analytique (lignes de factures)</div>
       <p style="font-size:13px;color:var(--ink3);margin-bottom:16px;line-height:1.6">Exportez chaque ligne de facture avec le détail complet des articles (catégories, sous-catégories, références) — idéal pour les statistiques de ventes dans Excel ou un outil BI.</p>
@@ -3031,7 +3142,7 @@ const MENTIONS_L441_9 =
 + "(art. L441-10 et D441-5 du Code de commerce). Aucun escompte n'est accordé "
 + "pour paiement anticipé.";
 
-let params = ls(LS.params,{raison:'',forme:'',capital:'',adresse:'',tel:'',email:'',web:'',siren:'',siret:'',tvaNum:'',ape:'',rcs:'',iban:'',bic:'',banque:'',mentions:MENTIONS_L441_9,prefixV:'FA-',prefixA:'AC-',tvaDefault:20,defaultStatus:'brouillon',accentColor:'#B8963E',platforms:['Ebay','Etsy']});
+let params = ls(LS.params,{raison:'',forme:'',capital:'',adresse:'',tel:'',email:'',web:'',siren:'',siret:'',tvaNum:'',ape:'',rcs:'',iban:'',bic:'',banque:'',mentions:MENTIONS_L441_9,prefixV:'FA-',prefixA:'AC-',tvaDefault:20,tvaRegime:'',paiementDefaut:'',defaultStatus:'brouillon',accentColor:'#B8963E',platforms:['Ebay','Etsy']});
 // Garantie de rétro-compatibilité : si un ancien profil n'a pas ces clés (chargé via localStorage existant)
 if(!params.defaultStatus)params.defaultStatus='brouillon';
 if(!params.accentColor)params.accentColor='#B8963E';
@@ -3050,8 +3161,8 @@ function nextId(){return Date.now()*1000+((_idCounter++)%1000);}
 //    mineur   : nouvelle fonctionnalité
 //    correctif: correction de bug
 // ══════════════════════════════════════════════════════════
-const APP_VERSION = '1.14.2';
-const APP_DATE    = '2026-10-01';
+const APP_VERSION = '1.14.3';
+const APP_DATE    = '2026-12-09';
 
 const DATA_VERSION = 1; // ← incrémenter à chaque changement de schéma
 
@@ -5054,6 +5165,7 @@ function renderInvoices(type){
         ${!locked&&canDown?`<button class="btn btn-xs" onclick="transformDoc('${i.id}','${type}','down')" title="${downTitle}" style="color:var(--ink4);font-weight:700">←</button>`:''}
         ${locked?'':`<button class="btn btn-xs" onclick="editInvoice('${i.id}','${type}')" title="Modifier"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" xmlns="http://www.w3.org/2000/svg"><path d="M11.5 2.5l2 2L5 13H3v-2L11.5 2.5z"/><path d="M10 4l2 2"/></svg></button>`}
         <button class="btn btn-xs" onclick="printInvoice('${i.id}')" title="Imprimer"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" xmlns="http://www.w3.org/2000/svg"><rect x="3" y="6" width="10" height="7" rx="1"/><path d="M5 6V2h6v4"/><circle cx="5" cy="9" r=".7" fill="currentColor" stroke="none"/></svg></button>
+        ${type==='vente'&&(i.docType||'facture')==='facture'?`<button class="btn btn-xs" onclick="ublExporter('${i.id}')" title="Facture électronique UBL 2.1" style="font-size:9px;font-weight:800;letter-spacing:.03em">XML</button>`:''}
         ${locked?'':`<button class="btn btn-xs btn-danger" onclick="deleteInvoice('${i.id}','${type}')" title="Supprimer"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" xmlns="http://www.w3.org/2000/svg"><path d="M2 4h12M6 4V2h4v2M5 4l1 9h4l1-9"/></svg></button>`}
       </div></td>
     </tr>`;
@@ -5701,6 +5813,10 @@ function loadParamsForm(){
   checkLegalMentions();
   const statusSel=document.getElementById('p-default-status');
   if(statusSel)statusSel.value=params.defaultStatus||'brouillon';
+  const regSel=document.getElementById('p-tva-regime');
+  if(regSel)regSel.value=params.tvaRegime||'';
+  const paySel=document.getElementById('p-paiement');
+  if(paySel)paySel.value=params.paiementDefaut||'';
   const colorPicker=document.getElementById('p-accent-color');
   const colorHex=document.getElementById('p-accent-color-hex');
   const colorPreview=document.getElementById('accent-color-preview');
@@ -5732,6 +5848,10 @@ function saveParams(){
   const tvaEl=document.getElementById('p-tva-def');if(tvaEl){const tv=parseFloat(tvaEl.value);params.tvaDefault=isNaN(tv)?20:tv;}
   const statusSel=document.getElementById('p-default-status');
   params.defaultStatus=statusSel?statusSel.value:'brouillon';
+  const regSel=document.getElementById('p-tva-regime');
+  if(regSel)params.tvaRegime=regSel.value||'';
+  const paySel=document.getElementById('p-paiement');
+  if(paySel)params.paiementDefaut=paySel.value||'';
   const colorHex=document.getElementById('p-accent-color-hex');
   if(colorHex && /^#[0-9A-Fa-f]{6}$/.test(colorHex.value))params.accentColor=colorHex.value;
   persist();updateNavBrand();refreshPalette();notify('Paramètres enregistrés');
@@ -5977,6 +6097,773 @@ async function importAll(input){
 // ════════════════════════════════════════
 // EXPORT CSV ANALYTIQUE
 // ════════════════════════════════════════
+
+// ════════════════════════════════════════
+// E-REPORTING — VENTES AUX PARTICULIERS
+// ════════════════════════════════════════
+//
+// À partir du 1er septembre 2027, les TPE, PME et micro-entreprises doivent
+// transmettre à l'administration les données de leurs ventes à des
+// particuliers — y compris en franchise de TVA, et y compris pour les ventes
+// passées par une marketplace : l'obligation porte sur le vendeur, pas sur le
+// canal. Une plateforme ne peut déclarer que sa propre part ; c'est au
+// vendeur de consolider.
+//
+// Cet écran produit ce jeu de données. Il ne transmet rien : la transmission
+// passe obligatoirement par une plateforme agréée, que l'utilisateur choisit.
+// Les montants restent donc sur l'appareil jusqu'à ce qu'il décide de les
+// porter ailleurs.
+//
+// Ce qui est demandé : des agrégats PAR JOUR — total HT et TVA, ventilés par
+// taux. Aucun détail nominatif. Le comptage des transactions, un temps prévu,
+// a été supprimé par la loi de finances 2026.
+
+const EREP_REGIMES={
+  franchise:{label:'Franchise en base de TVA',  mois:2,
+    note:'Transmission bimestrielle, entre le 25 et le 30 du mois suivant la période.'},
+  simplifie:{label:'Régime simplifié',          mois:1,
+    note:'Transmission mensuelle, entre le 25 et le 30. Ce régime disparaît au 1er janvier 2027.'},
+  reel:     {label:'Réel normal (trimestriel)', mois:1,
+    note:'Transmission mensuelle, avant le 10 du mois suivant.'},
+};
+
+// Un client sans SIRET ni numéro de TVA est réputé particulier. C'est le seul
+// critère dont dispose l'application, et il colle aux faits : les acheteurs
+// importés d'eBay ou d'Etsy n'apportent jamais d'identifiant d'entreprise,
+// tandis qu'un client professionnel est saisi avec les siens.
+const erepTaux=t=>String(t).replace('.',',');
+
+function erepEstParticulier(inv){
+  const nom=String(inv.tier||'').trim().toLowerCase();
+  if(!nom)return true;
+  const t=tiers.find(x=>x.type==='client'&&String(x.raison||'').trim().toLowerCase()===nom);
+  if(!t)return true;
+  return !String(t.siret||'').trim() && !String(t.tva||'').trim();
+}
+
+// Agrégats par jour puis par taux de TVA.
+function erepCollecter(annee){
+  const parJour={};
+  let exclusB2B=0, exclusNonFacture=0;
+  invoices.forEach(inv=>{
+    if(inv.type!=='vente')return;
+    if(!inv.date||inv.date.slice(0,4)!==String(annee))return;
+    // Seules les factures comptent : un devis ou une commande n'est pas une
+    // opération taxable.
+    if((inv.docType||'facture')!=='facture'){exclusNonFacture++;return;}
+    if(!erepEstParticulier(inv)){exclusB2B++;return;}
+    // Un remboursement réduit la base taxable. Faute de date propre, il est
+    // imputé à la facture d'origine — à signaler si la période est close.
+    const lignes=(typeof applyRefund==='function')?applyRefund(inv,inv.lines):inv.lines;
+    const ht=invHT(lignes);
+    if(!(ht>0))return;
+    const taux=+inv.tva||0;
+    if(!parJour[inv.date])parJour[inv.date]={};
+    if(!parJour[inv.date][taux])parJour[inv.date][taux]={ht:0,tva:0};
+    parJour[inv.date][taux].ht+=ht;
+    parJour[inv.date][taux].tva+=ht*taux/100;
+  });
+  return {parJour,exclusB2B,exclusNonFacture};
+}
+
+// Découpe l'année en périodes de transmission selon le régime.
+function erepPeriodes(annee,regimeCle){
+  const r=EREP_REGIMES[regimeCle]||EREP_REGIMES.franchise;
+  const out=[];
+  for(let m=0;m<12;m+=r.mois){
+    const debut=new Date(Date.UTC(annee,m,1));
+    const fin=new Date(Date.UTC(annee,m+r.mois,0));
+    const iso=d=>d.toISOString().slice(0,10);
+    const moisNom=i=>['janvier','février','mars','avril','mai','juin','juillet',
+                      'août','septembre','octobre','novembre','décembre'][i];
+    out.push({
+      debut:iso(debut), fin:iso(fin),
+      libelle: r.mois===1 ? moisNom(m)+' '+annee
+                          : moisNom(m)+'–'+moisNom(Math.min(m+r.mois-1,11))+' '+annee,
+      echeance: new Date(Date.UTC(annee,m+r.mois,25)).toISOString().slice(0,10),
+    });
+  }
+  return out;
+}
+
+function erepCalculer(annee,regimeCle){
+  const {parJour,exclusB2B,exclusNonFacture}=erepCollecter(annee);
+  const periodes=erepPeriodes(annee,regimeCle).map(p=>{
+    const jours=Object.keys(parJour).filter(j=>j>=p.debut&&j<=p.fin).sort();
+    const parTaux={};
+    let ht=0,tva=0;
+    jours.forEach(j=>Object.entries(parJour[j]).forEach(([t,v])=>{
+      if(!parTaux[t])parTaux[t]={ht:0,tva:0};
+      parTaux[t].ht+=v.ht; parTaux[t].tva+=v.tva;
+      ht+=v.ht; tva+=v.tva;
+    }));
+    return {...p,jours,parTaux,ht,tva,nbJours:jours.length};
+  });
+  return {periodes,parJour,exclusB2B,exclusNonFacture};
+}
+
+function erepAnneesDisponibles(){
+  const a=[...new Set(invoices.filter(i=>i.type==='vente'&&i.date)
+    .map(i=>i.date.slice(0,4)))].sort().reverse();
+  const courante=String(new Date().getFullYear());
+  if(!a.includes(courante))a.unshift(courante);
+  return a;
+}
+
+function renderEreporting(){
+  const selA=document.getElementById('erep-annee');
+  if(selA&&!selA.options.length){
+    selA.innerHTML=erepAnneesDisponibles().map(a=>`<option value="${a}">${a}</option>`).join('');
+  }
+  const annee=selA?selA.value:String(new Date().getFullYear());
+  const regime=document.getElementById('erep-regime')?.value||'franchise';
+  const el=document.getElementById('erep-table');
+  if(!el)return;
+  const r=erepCalculer(annee,regime);
+  const lignes=r.periodes.map(p=>{
+    const taux=Object.keys(p.parTaux).sort((a,b)=>a-b)
+      .map(t=>`${erepTaux(t)} % : ${fmt(p.parTaux[t].ht)}`).join('<br>')||'—';
+    return `<tr${p.ht?'':' style="opacity:.45"'}>
+      <td>${esc(p.libelle)}</td>
+      <td style="font-size:11.5px;color:var(--ink3)">${taux}</td>
+      <td style="text-align:right;font-variant-numeric:tabular-nums">${fmt(p.ht)}</td>
+      <td style="text-align:right;font-variant-numeric:tabular-nums">${fmt(p.tva)}</td>
+      <td style="text-align:right;font-size:11.5px;color:var(--ink4)">${p.nbJours} j</td>
+      <td style="font-size:11.5px;color:var(--ink4)">${esc(p.echeance)}</td>
+    </tr>`;
+  }).join('');
+  const totHT=r.periodes.reduce((s,p)=>s+p.ht,0);
+  const totTVA=r.periodes.reduce((s,p)=>s+p.tva,0);
+  el.innerHTML=`<table class="tbl" style="width:100%">
+    <thead><tr><th>Période</th><th>Dont par taux</th><th style="text-align:right">Total HT</th>
+      <th style="text-align:right">TVA</th><th style="text-align:right">Jours</th><th>À transmettre avant le</th></tr></thead>
+    <tbody>${lignes}</tbody>
+    <tfoot><tr style="font-weight:700;border-top:2px solid var(--ivory4)">
+      <td colspan="2">Total ${esc(annee)}</td>
+      <td style="text-align:right">${fmt(totHT)}</td>
+      <td style="text-align:right">${fmt(totTVA)}</td><td colspan="2"></td></tr></tfoot></table>`;
+  const note=document.getElementById('erep-note');
+  if(note){
+    const parts=[EREP_REGIMES[regime].note];
+    if(r.exclusB2B)parts.push(`${r.exclusB2B} facture(s) écartée(s) : client professionnel (SIRET ou n° de TVA renseigné) — elles relèvent de la facture électronique, pas de l'e-reporting.`);
+    if(r.exclusNonFacture)parts.push(`${r.exclusNonFacture} document(s) écarté(s) : devis, commande ou bon de livraison.`);
+    note.innerHTML=parts.map(esc).join('<br>');
+  }
+}
+
+function erepExportCSV(){
+  const annee=document.getElementById('erep-annee')?.value||String(new Date().getFullYear());
+  const regime=document.getElementById('erep-regime')?.value||'franchise';
+  const r=erepCalculer(annee,regime);
+  const n=v=>v.toFixed(2).replace('.',',');
+  const sep=';';
+  const lignes=[['Periode','Date','Taux TVA (%)','Base HT','Montant TVA','Categorie'].join(sep)];
+  r.periodes.forEach(p=>p.jours.forEach(j=>{
+    Object.entries(r.parJour[j]).sort((a,b)=>a[0]-b[0]).forEach(([t,v])=>{
+      lignes.push([p.libelle,j,erepTaux(t),n(v.ht),n(v.tva),'Livraison de biens'].join(sep));
+    });
+  }));
+  if(lignes.length===1)lignes.push(['(aucune vente a des particuliers sur la periode)','','','','',''].join(sep));
+  // Le BOM fait ouvrir le fichier en UTF-8 par Excel, qui sinon casse les accents.
+  dl(`e-reporting-${annee}-${regime}.csv`,'﻿'+lignes.join('\n'),'text/csv;charset=utf-8');
+  notify('Export e-reporting téléchargé');
+}
+
+function erepExportRecap(){
+  const annee=document.getElementById('erep-annee')?.value||String(new Date().getFullYear());
+  const regime=document.getElementById('erep-regime')?.value||'franchise';
+  const r=erepCalculer(annee,regime);
+  const soc=esc(params.raison||'—'), sir=esc(params.siret||'—');
+  const corps=r.periodes.map(p=>{
+    const taux=Object.keys(p.parTaux).sort((a,b)=>a-b).map(t=>
+      `<tr><td style="padding-left:24px;color:#555">dont taux ${erepTaux(t)} %</td>
+       <td align="right">${fmt(p.parTaux[t].ht)}</td><td align="right">${fmt(p.parTaux[t].tva)}</td></tr>`).join('');
+    return `<tr style="font-weight:700;background:#f5f2ec">
+        <td>${esc(p.libelle)}</td><td align="right">${fmt(p.ht)}</td><td align="right">${fmt(p.tva)}</td></tr>${taux}`;
+  }).join('');
+  const html=`<!DOCTYPE html><html lang="fr"><head><meta charset="UTF-8">
+    <title>e-reporting ${esc(annee)}</title><style>
+    body{font:13px/1.6 system-ui,sans-serif;max-width:760px;margin:30px auto;padding:0 20px;color:#1c1c1e}
+    h1{font-size:19px;margin-bottom:4px}.sub{color:#666;font-size:12px;margin-bottom:22px}
+    table{width:100%;border-collapse:collapse;margin-top:10px}
+    th{text-align:left;font-size:11px;text-transform:uppercase;letter-spacing:.05em;color:#666;
+       border-bottom:1.5px solid #ddd;padding:7px 6px}
+    td{padding:6px;border-bottom:1px solid #eee;font-variant-numeric:tabular-nums}
+    .note{margin-top:22px;font-size:11.5px;color:#666;line-height:1.7;border-top:1px solid #ddd;padding-top:14px}
+    @media print{body{margin:0}}</style></head><body>
+    <h1>Données e-reporting — ventes aux particuliers</h1>
+    <div class="sub">${soc} · SIRET ${sir} · exercice ${esc(annee)} · ${esc(EREP_REGIMES[regime].label)}<br>
+      Établi le ${new Date().toLocaleDateString('fr-FR')} avec NesFactura ${esc(APP_VERSION)}</div>
+    <table><thead><tr><th>Période</th><th align="right">Base HT</th><th align="right">TVA</th></tr></thead>
+    <tbody>${corps}</tbody></table>
+    <div class="note">
+      Agrégats journaliers consolidés par période, conformes au jeu de données
+      attendu pour l'e-reporting : base hors taxes et montant de TVA ventilés par taux,
+      sans aucun détail nominatif.<br><br>
+      Ventes à des particuliers uniquement. Les clients porteurs d'un SIRET ou d'un numéro
+      de TVA sont écartés : leurs factures relèvent de la facturation électronique.<br><br>
+      Les remboursements sont déduits de la facture d'origine, à sa date.<br><br>
+      <strong>Ce document ne vaut pas transmission.</strong> L'envoi à l'administration passe
+      obligatoirement par une plateforme agréée.
+    </div></body></html>`;
+  openPrintable(html,`e-reporting-${annee}.html`);
+}
+
+
+// ════════════════════════════════════════
+// FACTURE ÉLECTRONIQUE — EXPORT UBL 2.1 (profil EN 16931)
+// ════════════════════════════════════════
+// NesFactura n'est pas une plateforme agréée et n'a pas à l'être : la
+// réglementation distingue le logiciel qui PRODUIT la facture de la plateforme
+// qui la TRANSMET. Ce module produit le fichier structuré ; l'utilisateur le
+// dépose ensuite sur sa plateforme agréée, qui l'acheminera.
+//
+// Le socle réglementaire admet trois formats : UBL 2.1, CII et Factur-X.
+// UBL est retenu ici parce qu'il se lit, se relit et se corrige à la main,
+// là où le CII est beaucoup plus verbeux, et parce que Factur-X suppose un
+// PDF/A-3 que l'impression navigateur ne sait pas produire.
+
+// Échappement XML. Volontairement distinct de esc() : celui-ci transforme les
+// retours à la ligne en <br>, ce qui corromprait le XML.
+function xesc(s){
+  return String(s==null?'':s)
+    .replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;')
+    .replace(/\u0022/g,'&quot;').replace(/\u0027/g,'&apos;')
+    .replace(/[\u0000-\u0008\u000B\u000C\u000E-\u001F]/g,'');
+}
+
+// Montants : deux décimales, séparateur point. Jamais d'espace insécable ici.
+function ublMontant(n){
+  const v=+n;
+  return (isFinite(v)?Math.round(v*100)/100:0).toFixed(2);
+}
+// Prix unitaire net (BT-146) : la norme y admet quatre décimales, et il en
+// faut, sans quoi prix × quantité ne redonne plus le montant de la ligne.
+function ublPrix(n){
+  const v=+n;
+  if(!isFinite(v))return '0.00';
+  const d2=Math.round(v*100)/100;
+  if(Math.abs(v-d2)<1e-9)return d2.toFixed(2);
+  return (Math.round(v*10000)/10000).toFixed(4);
+}
+// Quantités : jusqu'à quatre décimales, sans zéros inutiles.
+function ublQte(n){
+  const v=+n;
+  if(!isFinite(v))return '0';
+  return String(Math.round(v*10000)/10000);
+}
+
+// ── Codes d'unité UN/ECE Recommandation 20 ────────────────────────────────
+// L'application stocke une unité en texte libre sur l'article. La norme
+// attend un code. Tout ce qui n'est pas reconnu retombe sur C62 (« unité »),
+// qui est accepté partout et ne fait jamais échouer une facture.
+const UBL_UNITES={
+  'unité':'C62','unite':'C62','u':'C62','forfait':'C62','service':'C62','prestation':'C62',
+  'pièce':'H87','piece':'H87','pce':'H87','pcs':'H87',
+  'heure':'HUR','h':'HUR','jour':'DAY','j':'DAY','semaine':'WEE','mois':'MON','an':'ANN','année':'ANN',
+  'kg':'KGM','kilo':'KGM','kilogramme':'KGM','g':'GRM','gramme':'GRM','tonne':'TNE','t':'TNE',
+  'm':'MTR','mètre':'MTR','metre':'MTR','ml':'MTR','cm':'CMT','mm':'MMT','km':'KMT',
+  'm2':'MTK','m²':'MTK','m3':'MTQ','m³':'MTQ',
+  'l':'LTR','litre':'LTR','cl':'CLT','millilitre':'MLT',
+  'lot':'NMP','jeu':'SET','set':'SET','paire':'PR','boîte':'BX','boite':'BX','carton':'CT',
+  'palette':'PF','rouleau':'RO','sachet':'BG','tube':'TU','flacon':'BO','feuille':'ST',
+};
+function ublUnite(u){
+  const k=String(u==null?'':u).trim().toLowerCase();
+  if(!k)return 'C62';
+  return UBL_UNITES[k]||'C62';
+}
+
+// ── Catégories de TVA UNCL 5305 ───────────────────────────────────────────
+// Un taux ne suffit pas : la norme veut savoir POURQUOI le taux est ce qu'il
+// est. Un micro-entrepreneur en franchise facture à 0 % non pas parce que le
+// produit est à taux zéro, mais parce qu'il est exonéré — deux codes
+// différents, et une facture rejetée si on se trompe.
+function ublCategorieTva(taux){
+  if((+taux||0)>0)return {code:'S',motif:''};
+  const r=String(params.tvaRegime||'');
+  if(r==='franchise')return {code:'E',motif:'TVA non applicable, article 293 B du CGI'};
+  if(r==='normal')  return {code:'Z',motif:''};
+  // Régime non déclaré : on n'invente pas un code fiscal. Le contrôle bloque,
+  // et le repli sur Z ne sert qu'à ne jamais produire de XML malformé.
+  return {code:'Z',motif:'',indetermine:true};
+}
+
+// ── Moyens de paiement UNCL 4461 ──────────────────────────────────────────
+// Déduits de ce que l'application sait déjà, pour ne pas alourdir la saisie :
+// une vente passée par un canal en ligne est encaissée en ligne.
+const UBL_PAIEMENTS={
+  virement:{code:'30',label:'Virement'},
+  carte:{code:'48',label:'Carte bancaire'},
+  cheque:{code:'20',label:'Chèque'},
+  especes:{code:'10',label:'Espèces'},
+  enligne:{code:'68',label:'Paiement en ligne'},
+  prelevement:{code:'59',label:'Prélèvement SEPA'},
+};
+function ublMoyenPaiement(inv){
+  if(inv&&String(inv.platform||'').trim())return UBL_PAIEMENTS.enligne;
+  const cle=String(params.paiementDefaut||'').trim();
+  return UBL_PAIEMENTS[cle]||null;
+}
+
+// ── Adresses ──────────────────────────────────────────────────────────────
+// L'application stocke l'adresse en texte libre ; la norme exige un pays et
+// réclame code postal et ville. On extrait ce qui est extractible et on
+// signale le reste dans le contrôle de conformité, plutôt que de produire
+// une facture silencieusement non conforme.
+const UBL_PAYS={
+  'france':'FR','fr':'FR','belgique':'BE','suisse':'CH','luxembourg':'LU',
+  'allemagne':'DE','espagne':'ES','italie':'IT','pays-bas':'NL','hollande':'NL',
+  'royaume-uni':'GB','angleterre':'GB','portugal':'PT','irlande':'IE',
+  'autriche':'AT','danemark':'DK','suède':'SE','finlande':'FI','pologne':'PL',
+  'états-unis':'US','etats-unis':'US','usa':'US','canada':'CA','japon':'JP',
+};
+function ublAdresse(txt){
+  const brut=String(txt==null?'':txt).split(/[\n;]+|,/).map(s=>s.trim()).filter(Boolean);
+  let pays='FR';
+  const lignes=[];
+  brut.forEach(l=>{
+    const code=UBL_PAYS[l.toLowerCase()];
+    if(code)pays=code; else lignes.push(l);
+  });
+  let cp='',ville='',idxCp=-1;
+  for(let i=0;i<lignes.length;i++){
+    const m=lignes[i].match(/(?:^|\s)(\d{5})(?:\s+(.*))?$/);
+    if(m){cp=m[1];ville=String(m[2]||'').trim();idxCp=i;break;}
+  }
+  // Belgique, Suisse, Luxembourg : quatre chiffres, et seulement en tête de
+  // ligne pour ne pas prendre un numéro de voie pour un code postal.
+  if(idxCp<0)for(let i=0;i<lignes.length;i++){
+    const m=lignes[i].match(/^(\d{4})(?:\s+(.*))?$/);
+    if(m){cp=m[1];ville=String(m[2]||'').trim();idxCp=i;break;}
+  }
+  // Cas « 56250 » seul sur sa ligne, la ville sur la suivante.
+  if(idxCp>=0&&!ville&&lignes[idxCp+1]){ville=lignes[idxCp+1];lignes.splice(idxCp+1,1);}
+  const rue=lignes.filter((l,i)=>i!==idxCp).join(' ').trim();
+  return {rue,cp,ville,pays};
+}
+
+// ── Identifiants ──────────────────────────────────────────────────────────
+// 0009 est l'identifiant ISO 6523 du SIRET, 0002 celui du SIREN. 0225 est le
+// schéma français de l'annuaire de la facturation électronique : c'est lui
+// qui sert d'adresse de routage.
+function ublChiffres(s){return String(s==null?'':s).replace(/[^0-9]/g,'');}
+function ublTvaNum(s){return String(s==null?'':s).replace(/[^0-9A-Za-z]/g,'').toUpperCase();}
+
+function ublIdentite(src){
+  const siret=ublChiffres(src.siret);
+  const siren=ublChiffres(src.siren)||(siret.length===14?siret.slice(0,9):'');
+  const tva=ublTvaNum(src.tvaNum!=null?src.tvaNum:src.tva);
+  return {siret:siret.length===14?siret:'',siren:siren.length===9?siren:'',tva};
+}
+
+// Construit un bloc <cac:Party>. L'ordre des éléments est imposé par le
+// schéma UBL : en changer un suffit à faire rejeter la facture.
+function ublParty(ident,nom,adresse,contact,indent){
+  const i=indent, i2=i+'  ', i3=i2+'  ', i4=i3+'  ';
+  const a=ublAdresse(adresse);
+  const out=[];
+  out.push(i+'<cac:Party>');
+  const routage=ident.siret||ident.siren;
+  if(routage)out.push(i2+'<cbc:EndpointID schemeID="0225">'+xesc(routage)+'</cbc:EndpointID>');
+  if(ident.siret)
+    out.push(i2+'<cac:PartyIdentification>',i3+'<cbc:ID schemeID="0009">'+xesc(ident.siret)+'</cbc:ID>',i2+'</cac:PartyIdentification>');
+  out.push(i2+'<cac:PartyName>',i3+'<cbc:Name>'+xesc(nom)+'</cbc:Name>',i2+'</cac:PartyName>');
+  out.push(i2+'<cac:PostalAddress>');
+  if(a.rue)out.push(i3+'<cbc:StreetName>'+xesc(a.rue)+'</cbc:StreetName>');
+  if(a.ville)out.push(i3+'<cbc:CityName>'+xesc(a.ville)+'</cbc:CityName>');
+  if(a.cp)out.push(i3+'<cbc:PostalZone>'+xesc(a.cp)+'</cbc:PostalZone>');
+  out.push(i3+'<cac:Country>',i4+'<cbc:IdentificationCode>'+xesc(a.pays)+'</cbc:IdentificationCode>',i3+'</cac:Country>');
+  out.push(i2+'</cac:PostalAddress>');
+  if(ident.tva)
+    out.push(i2+'<cac:PartyTaxScheme>',
+             i3+'<cbc:CompanyID>'+xesc(ident.tva)+'</cbc:CompanyID>',
+             i3+'<cac:TaxScheme>',i4+'<cbc:ID>VAT</cbc:ID>',i3+'</cac:TaxScheme>',
+             i2+'</cac:PartyTaxScheme>');
+  out.push(i2+'<cac:PartyLegalEntity>',i3+'<cbc:RegistrationName>'+xesc(nom)+'</cbc:RegistrationName>');
+  if(ident.siret)out.push(i3+'<cbc:CompanyID schemeID="0009">'+xesc(ident.siret)+'</cbc:CompanyID>');
+  else if(ident.siren)out.push(i3+'<cbc:CompanyID schemeID="0002">'+xesc(ident.siren)+'</cbc:CompanyID>');
+  out.push(i2+'</cac:PartyLegalEntity>');
+  if(contact&&(contact.nom||contact.tel||contact.email)){
+    out.push(i2+'<cac:Contact>');
+    if(contact.nom)out.push(i3+'<cbc:Name>'+xesc(contact.nom)+'</cbc:Name>');
+    if(contact.tel)out.push(i3+'<cbc:Telephone>'+xesc(contact.tel)+'</cbc:Telephone>');
+    if(contact.email)out.push(i3+'<cbc:ElectronicMail>'+xesc(contact.email)+'</cbc:ElectronicMail>');
+    out.push(i2+'</cac:Contact>');
+  }
+  out.push(i+'</cac:Party>');
+  return out;
+}
+
+// Retrouve la fiche client (ou fournisseur) rattachée à une facture.
+function ublTiersDe(inv){
+  const nom=String(inv.tier||'').trim().toLowerCase();
+  if(!nom)return null;
+  const type=inv.type==='achat'?'fournisseur':'client';
+  return tiers.find(x=>x.type===type&&String(x.raison||'').trim().toLowerCase()===nom)||null;
+}
+
+// ── Contrôle de conformité ────────────────────────────────────────────────
+// Le but est que l'utilisateur sache AVANT d'envoyer ce qui va être refusé.
+// C'est le vrai point de friction en pratique : ce n'est pas le XML qui
+// bloque, c'est le SIRET du client qu'on n'a jamais saisi.
+function ublControler(inv){
+  const bloquants=[],avertissements=[];
+  if(!inv)return {bloquants:['Facture introuvable.'],avertissements:[],ok:false};
+
+  // — Votre entreprise
+  if(!String(params.raison||'').trim())
+    bloquants.push('Raison sociale de votre entreprise absente (Paramètres).');
+  const moi=ublIdentite(params);
+  if(!moi.siret&&!moi.siren&&!moi.tva)
+    bloquants.push('Votre SIRET, SIREN ou numéro de TVA est obligatoire (Paramètres).');
+  const aMoi=ublAdresse(params.adresse);
+  if(!aMoi.cp||!aMoi.ville)
+    bloquants.push('Adresse de votre entreprise incomplète : code postal et ville attendus (Paramètres).');
+
+  // — Nature du document
+  const dt=inv.docType||'facture';
+  if(dt!=='facture')
+    bloquants.push('Un '+((typeof DOC_TYPE_LABEL!=='undefined'&&DOC_TYPE_LABEL[dt])||dt).toLowerCase()+" n'est pas une facture électronique : seule une facture se transmet.");
+  if(inv.type!=='vente')
+    bloquants.push("Seules vos factures de vente sont à émettre ; une facture d'achat vous est transmise par votre fournisseur.");
+  if(!String(inv.num||'').trim())bloquants.push('Numéro de facture absent.');
+  if(!String(inv.date||'').trim())bloquants.push('Date de facture absente.');
+
+  // — Lignes
+  const lignes=Array.isArray(inv.lines)?inv.lines:[];
+  if(!lignes.length)bloquants.push('Facture sans aucune ligne.');
+  lignes.forEach((l,n)=>{
+    if(!String((l&&l.name)||'').trim())
+      bloquants.push('Ligne '+(n+1)+' : désignation absente (obligatoire).');
+  });
+
+  // — Client
+  const t=ublTiersDe(inv);
+  if(!String(inv.tier||'').trim())bloquants.push('Client absent.');
+  const idc=t?ublIdentite(t):{siret:'',siren:'',tva:''};
+  if(t&&!idc.siret&&!idc.siren&&!idc.tva){
+    avertissements.push('Ce client n’a ni SIRET ni numéro de TVA : il est réputé particulier. Une vente à un particulier ne donne pas lieu à une facture électronique, mais à un e-reporting — voir la carte précédente.');
+  } else if(t&&!idc.siret&&!idc.siren){
+    avertissements.push('Ce client a un numéro de TVA mais pas de SIRET : l’acheminement par l’annuaire utilise le SIREN. Complétez la fiche client si la plateforme le réclame.');
+  }
+  if(t){
+    const ac=ublAdresse(t.adresse||inv.tierAddr);
+    if(!ac.cp||!ac.ville)
+      avertissements.push('Adresse du client incomplète : sans code postal ni ville, certaines plateformes refusent la facture.');
+  }
+
+  // — TVA
+  const taux=+inv.tva||0;
+  if(taux===0){
+    const c=ublCategorieTva(0);
+    if(c.indetermine)
+      bloquants.push('Facture à 0 % de TVA : précisez votre régime dans les Paramètres. En franchise en base, la facture doit porter la mention de l\u2019article 293 B ; sans cela elle partirait en « taux zéro », qui est un tout autre régime fiscal.');
+    else if(String(params.tvaRegime||'')==='normal')
+      avertissements.push('Taux de TVA à 0 en régime assujetti : la facture partira en catégorie « Z » (taux zéro). Pour une livraison intracommunautaire ou une exportation, votre plateforme attendra un code différent.');
+  }
+
+  // — Remboursement
+  if((+inv.remb||0)>0)
+    avertissements.push('Cette facture porte un remboursement de '+fmt(+inv.remb||0)+' : il est réparti au prorata sur les lignes. Un avoir distinct serait plus orthodoxe si la période est close.');
+
+  // — Unités non reconnues
+  const inconnues=[];
+  lignes.forEach(l=>{
+    const art=(l&&l.aid!=null)?articles.find(a=>a.id===l.aid):null;
+    const u=art?String(art.unit||'').trim():'';
+    if(u&&!UBL_UNITES[u.toLowerCase()]&&inconnues.indexOf(u)<0)inconnues.push(u);
+  });
+  if(inconnues.length)
+    avertissements.push('Unité'+(inconnues.length>1?'s':'')+' non reconnue'+(inconnues.length>1?'s':'')+' (' +inconnues.join(', ')+') : exportée'+(inconnues.length>1?'s':'')+' en « unité » (C62).');
+
+  return {bloquants,avertissements,ok:!bloquants.length};
+}
+
+// ── Génération ────────────────────────────────────────────────────────────
+function ublGenerer(inv){
+  const moi=ublIdentite(params);
+  const t=ublTiersDe(inv);
+  const idc=t?ublIdentite(t):{siret:'',siren:'',tva:''};
+  const taux=+inv.tva||0;
+  const cat=ublCategorieTva(taux);
+
+  // Le remboursement est réparti au prorata, exactement comme dans
+  // l'e-reporting : les deux déclarations doivent dire la même chose.
+  const lignes=(typeof applyRefund==='function')?applyRefund(inv,inv.lines||[]):(inv.lines||[]);
+
+  // Chaque ligne est arrondie avant sommation, pour que le total du document
+  // soit bien la somme des lignes telles qu'elles figurent dans le fichier.
+  const detail=lignes.map((l,n)=>{
+    const art=(l&&l.aid!=null)?articles.find(a=>a.id===l.aid):null;
+    const ht=Math.round(lineHT(l)*100)/100;
+    const qte=+((l&&l.qty))||0;
+    // Le prix unitaire net de remise, pour que prix × quantité = montant.
+    const pu=qte?Math.round((ht/qte)*10000)/10000:0;
+    return {n:n+1,nom:String((l&&l.name)||'').trim()||'Article',
+            ref:String((l&&l.ref)||'').trim(),
+            platRef:String((l&&l.platRef)||'').trim(),
+            unite:ublUnite(art?art.unit:''),qte,pu,ht};
+  });
+  const totalLignes=detail.reduce((s,d)=>s+d.ht,0);
+  const htRond=Math.round(totalLignes*100)/100;
+  const tvaRond=Math.round(htRond*taux)/100;
+
+  const X=[];
+  X.push('<?xml version="1.0" encoding="UTF-8"?>');
+  X.push('<Invoice xmlns="urn:oasis:names:specification:ubl:schema:xsd:Invoice-2"');
+  X.push('         xmlns:cac="urn:oasis:names:specification:ubl:schema:xsd:CommonAggregateComponents-2"');
+  X.push('         xmlns:cbc="urn:oasis:names:specification:ubl:schema:xsd:CommonBasicComponents-2">');
+  X.push('  <cbc:CustomizationID>urn:cen.eu:en16931:2017</cbc:CustomizationID>');
+  X.push('  <cbc:ID>'+xesc(inv.num)+'</cbc:ID>');
+  X.push('  <cbc:IssueDate>'+xesc(inv.date)+'</cbc:IssueDate>');
+  if(String(inv.ech||'').trim())X.push('  <cbc:DueDate>'+xesc(inv.ech)+'</cbc:DueDate>');
+  X.push('  <cbc:InvoiceTypeCode>380</cbc:InvoiceTypeCode>');
+
+  const notes=[];
+  if(String(inv.notes||'').trim())notes.push(String(inv.notes).replace(/\s+/g,' ').trim());
+  if(cat.code==='E'&&cat.motif)notes.push(cat.motif);
+  if((+inv.remb||0)>0)notes.push('Remboursement de '+ublMontant(inv.remb)+' EUR réparti au prorata des lignes.');
+  notes.forEach(n=>X.push('  <cbc:Note>'+xesc(n)+'</cbc:Note>'));
+
+  X.push('  <cbc:DocumentCurrencyCode>EUR</cbc:DocumentCurrencyCode>');
+  // BT-10 : une référence acheteur est attendue. À défaut de bon de commande,
+  // la référence du canal de vente fait parfaitement l'affaire.
+  const ref=String(inv.platRef||'').trim()||String(inv.tier||'').trim()||String(inv.num||'').trim();
+  X.push('  <cbc:BuyerReference>'+xesc(ref)+'</cbc:BuyerReference>');
+
+  X.push('  <cac:AccountingSupplierParty>');
+  ublParty(moi,params.raison||'',params.adresse||'',
+           {nom:'',tel:params.tel||'',email:params.email||''},'    ').forEach(l=>X.push(l));
+  X.push('  </cac:AccountingSupplierParty>');
+
+  X.push('  <cac:AccountingCustomerParty>');
+  ublParty(idc,inv.tier||'',(t&&t.adresse)||inv.tierAddr||'',
+           t?{nom:t.contact||'',tel:t.tel||'',email:t.email||''}:null,'    ').forEach(l=>X.push(l));
+  X.push('  </cac:AccountingCustomerParty>');
+
+  const moyen=ublMoyenPaiement(inv);
+  const iban=String(params.iban||'').replace(/\s+/g,'').toUpperCase();
+  if(moyen){
+    X.push('  <cac:PaymentMeans>');
+    X.push('    <cbc:PaymentMeansCode>'+moyen.code+'</cbc:PaymentMeansCode>');
+    // BR-50 : un virement sans compte bénéficiaire est rejeté.
+    if(moyen.code==='30'&&iban){
+      X.push('    <cac:PayeeFinancialAccount>');
+      X.push('      <cbc:ID>'+xesc(iban)+'</cbc:ID>');
+      if(String(params.bic||'').trim()){
+        X.push('      <cac:FinancialInstitutionBranch>');
+        X.push('        <cbc:ID>'+xesc(String(params.bic).replace(/\s+/g,'').toUpperCase())+'</cbc:ID>');
+        X.push('      </cac:FinancialInstitutionBranch>');
+      }
+      X.push('    </cac:PayeeFinancialAccount>');
+    }
+    X.push('  </cac:PaymentMeans>');
+  }
+  if(String(params.mentions||'').trim()){
+    X.push('  <cac:PaymentTerms>');
+    X.push('    <cbc:Note>'+xesc(String(params.mentions).replace(/\s+/g,' ').trim())+'</cbc:Note>');
+    X.push('  </cac:PaymentTerms>');
+  }
+
+  X.push('  <cac:TaxTotal>');
+  X.push('    <cbc:TaxAmount currencyID="EUR">'+ublMontant(tvaRond)+'</cbc:TaxAmount>');
+  X.push('    <cac:TaxSubtotal>');
+  X.push('      <cbc:TaxableAmount currencyID="EUR">'+ublMontant(htRond)+'</cbc:TaxableAmount>');
+  X.push('      <cbc:TaxAmount currencyID="EUR">'+ublMontant(tvaRond)+'</cbc:TaxAmount>');
+  X.push('      <cac:TaxCategory>');
+  X.push('        <cbc:ID>'+cat.code+'</cbc:ID>');
+  X.push('        <cbc:Percent>'+ublMontant(taux)+'</cbc:Percent>');
+  if(cat.code==='E'&&cat.motif)
+    X.push('        <cbc:TaxExemptionReason>'+xesc(cat.motif)+'</cbc:TaxExemptionReason>');
+  X.push('        <cac:TaxScheme>');
+  X.push('          <cbc:ID>VAT</cbc:ID>');
+  X.push('        </cac:TaxScheme>');
+  X.push('      </cac:TaxCategory>');
+  X.push('    </cac:TaxSubtotal>');
+  X.push('  </cac:TaxTotal>');
+
+  X.push('  <cac:LegalMonetaryTotal>');
+  X.push('    <cbc:LineExtensionAmount currencyID="EUR">'+ublMontant(htRond)+'</cbc:LineExtensionAmount>');
+  X.push('    <cbc:TaxExclusiveAmount currencyID="EUR">'+ublMontant(htRond)+'</cbc:TaxExclusiveAmount>');
+  X.push('    <cbc:TaxInclusiveAmount currencyID="EUR">'+ublMontant(htRond+tvaRond)+'</cbc:TaxInclusiveAmount>');
+  X.push('    <cbc:PayableAmount currencyID="EUR">'+ublMontant(htRond+tvaRond)+'</cbc:PayableAmount>');
+  X.push('  </cac:LegalMonetaryTotal>');
+
+  detail.forEach(d=>{
+    X.push('  <cac:InvoiceLine>');
+    X.push('    <cbc:ID>'+d.n+'</cbc:ID>');
+    X.push('    <cbc:InvoicedQuantity unitCode="'+d.unite+'">'+ublQte(d.qte)+'</cbc:InvoicedQuantity>');
+    X.push('    <cbc:LineExtensionAmount currencyID="EUR">'+ublMontant(d.ht)+'</cbc:LineExtensionAmount>');
+    X.push('    <cac:Item>');
+    X.push('      <cbc:Name>'+xesc(d.nom)+'</cbc:Name>');
+    if(d.ref){
+      X.push('      <cac:SellersItemIdentification>');
+      X.push('        <cbc:ID>'+xesc(d.ref)+'</cbc:ID>');
+      X.push('      </cac:SellersItemIdentification>');
+    }
+    X.push('      <cac:ClassifiedTaxCategory>');
+    X.push('        <cbc:ID>'+cat.code+'</cbc:ID>');
+    X.push('        <cbc:Percent>'+ublMontant(taux)+'</cbc:Percent>');
+    X.push('        <cac:TaxScheme>');
+    X.push('          <cbc:ID>VAT</cbc:ID>');
+    X.push('        </cac:TaxScheme>');
+    X.push('      </cac:ClassifiedTaxCategory>');
+    X.push('    </cac:Item>');
+    X.push('    <cac:Price>');
+    X.push('      <cbc:PriceAmount currencyID="EUR">'+ublPrix(d.pu)+'</cbc:PriceAmount>');
+    X.push('    </cac:Price>');
+    X.push('  </cac:InvoiceLine>');
+  });
+
+  X.push('</Invoice>');
+  return X.join('\n');
+}
+
+function ublNomFichier(inv){
+  const num=String((inv&&inv.num)||'facture').replace(/[^0-9A-Za-z._-]+/g,'-').replace(/^-+|-+$/g,'');
+  return (num||'facture')+'.ubl.xml';
+}
+
+// ── Interface ─────────────────────────────────────────────────────────────
+let _ublEnCours=null;
+
+function ublTelecharger(id){
+  const inv=invoices.find(x=>String(x.id)===String(id));
+  if(!inv){notify('Facture introuvable.',false);return false;}
+  try{
+    dl(ublNomFichier(inv),ublGenerer(inv),'application/xml;charset=utf-8');
+    notify('XML UBL généré : '+ublNomFichier(inv));
+    return true;
+  }catch(e){
+    notify('Génération impossible : '+(e&&e.message?e.message:'erreur inconnue'),false);
+    return false;
+  }
+}
+
+function ublExporter(id){
+  const inv=invoices.find(x=>String(x.id)===String(id));
+  if(!inv){notify('Facture introuvable.',false);return;}
+  const r=ublControler(inv);
+  // Rien à signaler : on ne fait pas perdre un clic à l'utilisateur.
+  if(r.ok&&!r.avertissements.length){ublTelecharger(id);return;}
+  _ublEnCours=String(id);
+  const el=document.getElementById('ubl-rapport');
+  const btn=document.getElementById('ubl-btn-dl');
+  if(!el){ if(r.ok)ublTelecharger(id); else notify(r.bloquants[0],false); return; }
+  const bloc=(titre,items,couleur,icone)=>items.length?
+    `<div style="margin-bottom:14px">
+       <div style="font-size:11px;font-weight:700;text-transform:uppercase;letter-spacing:.06em;color:${couleur};margin-bottom:6px">${icone} ${titre}</div>
+       <ul style="margin:0;padding-left:18px;font-size:13px;line-height:1.75;color:var(--ink2)">
+         ${items.map(s=>'<li>'+esc(s)+'</li>').join('')}
+       </ul>
+     </div>`:'';
+  el.innerHTML=
+    `<div style="font-size:12px;color:var(--ink4);margin-bottom:12px">
+       ${esc(inv.num||'')} — ${esc(inv.tier||'')} — ${esc(inv.date||'')}
+     </div>`+
+    bloc('Bloquant — la facture serait refusée',r.bloquants,'var(--red,#B4232A)','●')+
+    bloc('À vérifier',r.avertissements,'var(--amber,#92400E)','▲')+
+    (r.ok?`<div style="font-size:13px;color:var(--ink3);line-height:1.7">
+       Aucun blocage : le fichier peut être déposé sur votre plateforme agréée.
+     </div>`:'');
+  if(btn){
+    btn.disabled=!r.ok;
+    btn.style.opacity=r.ok?'1':'.4';
+    btn.style.cursor=r.ok?'pointer':'not-allowed';
+    btn.textContent=r.ok?'⬇ Télécharger le XML':'Corrigez les points bloquants';
+  }
+  openModal('modal-ubl');
+}
+
+function ublConfirmerTelechargement(){
+  if(!_ublEnCours)return;
+  if(ublTelecharger(_ublEnCours))closeModal('modal-ubl');
+}
+
+// Tableau de conformité de l'exercice. Il répond à la seule question utile :
+// parmi mes factures professionnelles, lesquelles passeraient aujourd'hui ?
+function ublConformiteAnnee(annee){
+  const out=[];
+  invoices.forEach(inv=>{
+    if(inv.type!=='vente')return;
+    if((inv.docType||'facture')!=='facture')return;
+    if(!inv.date||String(inv.date).slice(0,4)!==String(annee))return;
+    const t=ublTiersDe(inv);
+    const idc=t?ublIdentite(t):{siret:'',siren:'',tva:''};
+    const pro=!!(idc.siret||idc.siren||idc.tva);
+    const r=ublControler(inv);
+    out.push({inv,pro,r,ht:invHT((typeof applyRefund==='function')?applyRefund(inv,inv.lines||[]):(inv.lines||[]))});
+  });
+  return out.sort((a,b)=>String(a.inv.date).localeCompare(String(b.inv.date)));
+}
+
+function renderUblConformite(){
+  const selA=document.getElementById('ubl-annee');
+  if(selA&&!selA.options.length&&typeof erepAnneesDisponibles==='function'){
+    selA.innerHTML=erepAnneesDisponibles().map(a=>`<option value="${a}">${a}</option>`).join('');
+  }
+  const annee=selA?selA.value:String(new Date().getFullYear());
+  const el=document.getElementById('ubl-table');
+  if(!el)return;
+  const liste=ublConformiteAnnee(annee);
+  const pros=liste.filter(x=>x.pro);
+  if(!pros.length){
+    el.innerHTML=`<p style="font-size:13px;color:var(--ink3);line-height:1.7;margin:0">
+      Aucune facture professionnelle en ${esc(annee)}. Vos ${liste.length} facture(s) de l'exercice
+      sont adressées à des particuliers — elles relèvent de l'e-reporting ci-dessus, pas de la
+      facture électronique. Un client devient professionnel dès que sa fiche porte un SIRET
+      ou un numéro de TVA.</p>`;
+    const n=document.getElementById('ubl-note');
+    if(n)n.innerHTML='';
+    return;
+  }
+  const lignes=pros.map(x=>{
+    const nb=x.r.bloquants.length,na=x.r.avertissements.length;
+    const etat=nb?`<span class="badge badge-red" style="white-space:nowrap">${nb} blocage${nb>1?'s':''}</span>`
+      :na?`<span class="badge badge-amber" style="white-space:nowrap">${na} point${na>1?'s':''}</span>`
+      :`<span class="badge badge-green">Conforme</span>`;
+    return `<tr>
+      <td style="white-space:nowrap">${esc(x.inv.date||'')}</td>
+      <td style="white-space:nowrap"><strong>${esc(x.inv.num||'')}</strong></td>
+      <td>${esc(x.inv.tier||'')}</td>
+      <td style="text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap">${fmt(x.ht)}</td>
+      <td>${etat}</td>
+      <td style="white-space:nowrap">
+        <button class="btn btn-xs" onclick="ublExporter('${x.inv.id}')">Contrôler</button>
+        ${x.r.ok?`<button class="btn btn-xs btn-primary" onclick="ublTelecharger('${x.inv.id}')">XML</button>`:''}
+      </td></tr>`;
+  }).join('');
+  el.innerHTML=`<table class="tbl" style="width:100%">
+    <thead><tr><th>Date</th><th>N°</th><th>Client</th><th style="text-align:right">HT</th>
+      <th>État</th><th></th></tr></thead><tbody>${lignes}</tbody></table>`;
+  const note=document.getElementById('ubl-note');
+  if(note){
+    const ok=pros.filter(x=>x.r.ok).length;
+    const b2c=liste.length-pros.length;
+    const parts=[];
+    parts.push(`${ok} facture(s) sur ${pros.length} exportable(s) en l'état.`);
+    if(b2c)parts.push(`${b2c} facture(s) à des particuliers ne sont pas listées : elles relèvent de l'e-reporting.`);
+    parts.push('NesFactura produit le fichier ; son acheminement passe par votre plateforme agréée.');
+    note.innerHTML=parts.map(esc).join('<br>');
+  }
+}
+
+// Télécharge d'affilée toutes les factures conformes de l'exercice. Les
+// navigateurs limitent les téléchargements simultanés : on les espace.
+function ublExportLot(){
+  const annee=document.getElementById('ubl-annee')?.value||String(new Date().getFullYear());
+  const pretes=ublConformiteAnnee(annee).filter(x=>x.pro&&x.r.ok);
+  if(!pretes.length){notify('Aucune facture conforme à exporter pour '+annee+'.',false);return;}
+  notify(pretes.length+' fichier(s) en cours de téléchargement…');
+  pretes.forEach((x,i)=>{
+    setTimeout(()=>{
+      try{ dl(ublNomFichier(x.inv),ublGenerer(x.inv),'application/xml;charset=utf-8'); }catch(e){}
+      if(i===pretes.length-1)notify(pretes.length+' fichier(s) UBL généré(s).');
+    },i*350);
+  });
+}
+
 function exportInvoicesCSV(type){
   const list=invoices.filter(i=>i.type===type);
   if(!list.length){notify('Aucune facture à exporter.',false);return;}
@@ -6124,7 +7011,7 @@ async function resetSelectedData(){
     seq.invA={};
   }
   if(sel.params){
-    params={raison:'',forme:'',capital:'',adresse:'',tel:'',email:'',web:'',siren:'',siret:'',tvaNum:'',ape:'',rcs:'',iban:'',bic:'',banque:'',mentions:'En cas de retard de paiement, des pénalités de retard au taux de 3 fois le taux légal seront appliquées, ainsi qu\'une indemnité forfaitaire de recouvrement de 40 €.',prefixV:'FA-',prefixA:'AC-',tvaDefault:20,defaultStatus:'brouillon',accentColor:'#B8963E',platforms:['Ebay','Etsy']};
+    params={raison:'',forme:'',capital:'',adresse:'',tel:'',email:'',web:'',siren:'',siret:'',tvaNum:'',ape:'',rcs:'',iban:'',bic:'',banque:'',mentions:'En cas de retard de paiement, des pénalités de retard au taux de 3 fois le taux légal seront appliquées, ainsi qu\'une indemnité forfaitaire de recouvrement de 40 €.',prefixV:'FA-',prefixA:'AC-',tvaDefault:20,tvaRegime:'',paiementDefaut:'',defaultStatus:'brouillon',accentColor:'#B8963E',platforms:['Ebay','Etsy']};
     logoData='';
     ssRaw(LS.logo,'');
     try{localStorage.removeItem(LS.params+'_reminderOff');}catch(e){}
@@ -6169,6 +7056,8 @@ function resetAllData(){
 function loadDonneesPanel(){
   renderSnapshots();
   renderStorageStatus();
+  try{ renderEreporting(); }catch(e){ console.error('[e-reporting]',e); }
+  try{ renderUblConformite(); }catch(e){ console.error('[ubl]',e); }
   const lastExport=lsRaw(LS.lastExport);
   const dateEl=document.getElementById('last-export-date');
   if(dateEl){
@@ -6336,6 +7225,7 @@ function parseXLSXXML(sheetXML,sharedXML){
   const colTVA=findCol('tva');
   const colBuyer=findCol('acheteur')||findCol('nom');
   const colAddr=findCol('adresse');
+  const colPays=findCol('pays');
   const colStatus=findCol('statut');
   const dataRows=rows.slice(headerIdx+2); // +1 pour sous-titres, +1 pour données
   return dataRows.filter(r=>r.cells[colOrder]||r.cells[colName]).map(r=>{
@@ -6353,6 +7243,7 @@ function parseXLSXXML(sheetXML,sharedXML){
       'TVA (%)':colTVA?c[colTVA]||'0':'0',
       'Nom acheteur':colBuyer?c[colBuyer]||'':'',
       'Adresse livraison':colAddr?c[colAddr]||'':'',
+      'Pays livraison':colPays?c[colPays]||'':'',
       'Statut':colStatus?c[colStatus]||'':'',
     };
   });
@@ -6378,7 +7269,10 @@ function processGenericRows(rows,platform){
     // Parser date flexible JJ/MM/AAAA ou AAAA-MM-JJ ou MM/JJ/AAAA
     const dateStr=parseGenericDate(first['Date vente']||'');
     const buyerName=(first['Nom acheteur']||`Client ${platform}`).trim()||`Client ${platform}`;
-    const buyerAddr=(first['Adresse livraison']||'').trim();
+    // Le pays complete l'adresse, comme le font deja les imports eBay et
+    // Etsy : c'est la seule place ou la statistique par pays ira le lire.
+    const buyerAddr=[(first['Adresse livraison']||'').trim(),
+                     (first['Pays livraison']||'').trim()].filter(Boolean).join(', ');
     getOrCreateTiersByName(buyerName,'client');
     const lines=[];
     orderRows.forEach(row=>{
@@ -6913,6 +7807,249 @@ function renderDonutSVG(slices){
 }
 
 
+
+// ════════════════════════════════════════
+// VENTES PAR PAYS
+// ════════════════════════════════════════
+// Le pays n'est stocké nulle part en propre : il faut le lire dans l'adresse
+// de livraison, qui arrive sous trois formes selon l'origine de la vente.
+// eBay colle « Ville CP Pays » sur une seule ligne, Etsy sépare les segments
+// par des virgules, et une vente saisie à la main est du texte entièrement
+// libre. D'où une détection qui travaille d'abord par segments, puis mot à
+// mot — et qui préfère ne rien conclure plutôt que d'inventer un pays.
+
+const PAYS_NOMS={
+  FR:['France','🇫🇷'], BE:['Belgique','🇧🇪'], CH:['Suisse','🇨🇭'], LU:['Luxembourg','🇱🇺'],
+  MC:['Monaco','🇲🇨'], DE:['Allemagne','🇩🇪'], ES:['Espagne','🇪🇸'], IT:['Italie','🇮🇹'],
+  NL:['Pays-Bas','🇳🇱'], GB:['Royaume-Uni','🇬🇧'], PT:['Portugal','🇵🇹'], IE:['Irlande','🇮🇪'],
+  AT:['Autriche','🇦🇹'], DK:['Danemark','🇩🇰'], SE:['Suède','🇸🇪'], FI:['Finlande','🇫🇮'],
+  NO:['Norvège','🇳🇴'], PL:['Pologne','🇵🇱'], CZ:['Tchéquie','🇨🇿'], SK:['Slovaquie','🇸🇰'],
+  SI:['Slovénie','🇸🇮'], HR:['Croatie','🇭🇷'], HU:['Hongrie','🇭🇺'], RO:['Roumanie','🇷🇴'],
+  BG:['Bulgarie','🇧🇬'], GR:['Grèce','🇬🇷'], EE:['Estonie','🇪🇪'], LV:['Lettonie','🇱🇻'],
+  LT:['Lituanie','🇱🇹'], MT:['Malte','🇲🇹'], CY:['Chypre','🇨🇾'], IS:['Islande','🇮🇸'],
+  US:['États-Unis','🇺🇸'], CA:['Canada','🇨🇦'], MX:['Mexique','🇲🇽'], BR:['Brésil','🇧🇷'],
+  AR:['Argentine','🇦🇷'], CL:['Chili','🇨🇱'], AU:['Australie','🇦🇺'], NZ:['Nouvelle-Zélande','🇳🇿'],
+  JP:['Japon','🇯🇵'], KR:['Corée du Sud','🇰🇷'], CN:['Chine','🇨🇳'], TW:['Taïwan','🇹🇼'],
+  HK:['Hong Kong','🇭🇰'], SG:['Singapour','🇸🇬'], IN:['Inde','🇮🇳'], TH:['Thaïlande','🇹🇭'],
+  MY:['Malaisie','🇲🇾'], ID:['Indonésie','🇮🇩'], PH:['Philippines','🇵🇭'], VN:['Viêt Nam','🇻🇳'],
+  IL:['Israël','🇮🇱'], AE:['Émirats arabes unis','🇦🇪'], SA:['Arabie saoudite','🇸🇦'],
+  TR:['Turquie','🇹🇷'], RU:['Russie','🇷🇺'], UA:['Ukraine','🇺🇦'], RS:['Serbie','🇷🇸'],
+  ZA:['Afrique du Sud','🇿🇦'], MA:['Maroc','🇲🇦'], DZ:['Algérie','🇩🇿'], TN:['Tunisie','🇹🇳'],
+  EG:['Égypte','🇪🇬'], SN:['Sénégal','🇸🇳'], RE:['La Réunion','🇷🇪'], GP:['Guadeloupe','🇬🇵'],
+  MQ:['Martinique','🇲🇶'], GF:['Guyane','🇬🇫'], NC:['Nouvelle-Calédonie','🇳🇨'],
+  PF:['Polynésie française','🇵🇫'],
+};
+
+// Variantes rencontrées dans les exports : anglais pour Etsy, langue locale
+// pour certains relevés eBay. Le nom français vient de la table ci-dessus.
+const PAYS_VARIANTES={
+  BE:['belgium','belgie'], CH:['switzerland','schweiz','svizzera'],
+  DE:['germany','deutschland','allemagne federale'], ES:['spain','espana'],
+  IT:['italy','italia'], NL:['netherlands','nederland','holland','hollande'],
+  GB:['united kingdom','great britain','england','angleterre','grande bretagne',
+      'scotland','ecosse','wales','pays de galles','northern ireland'],
+  IE:['ireland','eire'], AT:['austria','osterreich'], DK:['denmark','danmark'],
+  SE:['sweden','sverige'], FI:['finland','suomi'], NO:['norway','norge'],
+  PL:['poland','polska'], CZ:['czechia','czech republic','republique tcheque'],
+  SK:['slovakia'], SI:['slovenia'], HR:['croatia','hrvatska'], HU:['hungary','magyarorszag'],
+  RO:['romania'], BG:['bulgaria'], GR:['greece','hellas'], EE:['estonia'],
+  LV:['latvia'], LT:['lithuania'], MT:['malta'], CY:['cyprus'], IS:['iceland'],
+  US:['united states','united states of america','usa','etats unis','america'],
+  MX:['mexico'], BR:['brazil','brasil'], AR:['argentina'], CL:['chile'],
+  AU:['australia'], NZ:['new zealand'], JP:['japan','nippon'],
+  KR:['south korea','korea','coree du sud'], CN:['china'], TW:['taiwan'],
+  HK:['hong kong'], SG:['singapore'], IN:['india'], TH:['thailand'],
+  MY:['malaysia'], ID:['indonesia'], PH:['philippines'], VN:['vietnam','viet nam'],
+  IL:['israel'], AE:['united arab emirates','emirats arabes unis'],
+  SA:['saudi arabia'], TR:['turkey','turkiye'], RU:['russia','russian federation'],
+  UA:['ukraine'], RS:['serbia'], ZA:['south africa','afrique du sud'],
+  MA:['morocco'], DZ:['algeria'], TN:['tunisia'], EG:['egypt'], SN:['senegal'],
+  RE:['reunion'], GP:['guadeloupe'], MQ:['martinique'], GF:['french guiana','guyane francaise'],
+  NC:['new caledonia'], PF:['french polynesia'], FR:['france metropolitaine','french republic'],
+};
+
+// Accents retirés, ponctuation et chiffres remplacés par des espaces : un
+// « Düsseldorf, Deutschland » et un « DUSSELDORF  DEUTSCHLAND » doivent
+// donner la même chose.
+function normPays(s){
+  return String(s==null?'':s)
+    .normalize('NFD').replace(/[̀-ͯ]/g,'')
+    .toLowerCase().replace(/[^a-z ]+/g,' ').replace(/\s+/g,' ').trim();
+}
+
+const PAYS_INDEX=(function(){
+  const idx={};
+  Object.keys(PAYS_NOMS).forEach(code=>{ idx[normPays(PAYS_NOMS[code][0])]=code; });
+  Object.keys(PAYS_VARIANTES).forEach(code=>{
+    PAYS_VARIANTES[code].forEach(n=>{ idx[normPays(n)]=code; });
+  });
+  return idx;
+})();
+
+const PAYS_INCONNU='??';
+
+function nomPays(code){
+  if(code===PAYS_INCONNU)return 'Indéterminé';
+  return PAYS_NOMS[code]?PAYS_NOMS[code][0]:code;
+}
+function drapeauPays(code){
+  if(code===PAYS_INCONNU)return '🏳️';
+  return PAYS_NOMS[code]?PAYS_NOMS[code][1]:'🏴';
+}
+// Un segment entier : on accepte le nom complet, et le code ISO à deux
+// lettres uniquement si le segment ne contient que lui. Sans cette
+// restriction, le « de » de « rue de la Paix » deviendrait l'Allemagne.
+function codePaysSegment(seg){
+  const n=normPays(seg);
+  if(n&&PAYS_INDEX[n])return PAYS_INDEX[n];
+  const brut=String(seg==null?'':seg).trim().toUpperCase();
+  if(/^[A-Z]{2}$/.test(brut)&&PAYS_NOMS[brut])return brut;
+  return null;
+}
+
+function detecterPays(txt){
+  const brut=String(txt==null?'':txt);
+  if(!brut.trim())return null;
+  // Le pays est presque toujours en fin d'adresse : on remonte depuis la fin.
+  const segs=brut.split(/[\n,;|]+/).map(s=>s.trim()).filter(Boolean);
+  for(let i=segs.length-1;i>=0;i--){
+    const c=codePaysSegment(segs[i]);
+    if(c)return c;
+  }
+  // Rien d'isolé : le pays est collé au reste, comme dans l'export eBay.
+  // On balaie de la fin vers le début, en privilégiant les noms composés
+  // pour que « etats unis » l'emporte sur « unis ».
+  const mots=normPays(brut).split(' ').filter(Boolean);
+  for(let fin=mots.length;fin>0;fin--){
+    for(let taille=Math.min(3,fin);taille>=1;taille--){
+      const expr=mots.slice(fin-taille,fin).join(' ');
+      if(expr.length<3)continue;   // jamais sur deux lettres hors segment isolé
+      if(PAYS_INDEX[expr])return PAYS_INDEX[expr];
+    }
+  }
+  return null;
+}
+
+// L'adresse portée par la facture prime : c'est celle de la livraison au
+// moment de la vente. La fiche client ne sert que de repli.
+function paysDeFacture(inv){
+  if(!inv)return null;
+  const direct=detecterPays(inv.tierAddr);
+  if(direct)return direct;
+  const nom=String(inv.tier||'').trim().toLowerCase();
+  if(!nom)return null;
+  const t=tiers.find(x=>x.type==='client'&&String(x.raison||'').trim().toLowerCase()===nom);
+  return t?detecterPays(t.adresse):null;
+}
+
+function ventesParPays(){
+  const parPays={};
+  getFilteredInvoices('vente').forEach(inv=>{
+    const code=paysDeFacture(inv)||PAYS_INCONNU;
+    if(!parPays[code])parPays[code]={code,ht:0,nb:0,qte:0};
+    parPays[code].ht+=invHT(inv.lines);
+    parPays[code].nb++;
+    parPays[code].qte+=(inv.lines||[]).reduce((s,l)=>s+(+l.qty||0),0);
+  });
+  return Object.keys(parPays).map(k=>parPays[k]).sort((a,b)=>b.ht-a.ht);
+}
+
+// ── Camembert ────────────────────────────────────────────────────────────
+// Un secteur plein, sans trou, pour le distinguer au premier coup d'œil de
+// l'anneau de répartition du CA en haut de l'écran.
+// La palette d'accent compte huit couleurs. Au-delà, platformColor reboucle
+// et deux pays se retrouvent de la même teinte dans le camembert : on garde
+// donc sept pays nommés, la huitième couleur revenant au cumul « Autres ».
+const PAYS_MAX_SECTEURS=7;
+
+function camembertPaysSVG(parts){
+  const R=78,CX=86,CY=86,SZ=172;
+  const total=parts.reduce((s,p)=>s+p.val,0);
+  if(total<=0)return '';
+  // Un seul secteur : un arc de 360° se referme sur lui-même et ne dessine
+  // rien. C'est un disque qu'il faut tracer.
+  if(parts.length===1){
+    return `<svg viewBox="0 0 ${SZ} ${SZ}" width="${SZ}" height="${SZ}" xmlns="http://www.w3.org/2000/svg" style="flex-shrink:0">`+
+      `<circle cx="${CX}" cy="${CY}" r="${R}" fill="${parts[0].couleur}" opacity="0.9" stroke="#fff" stroke-width="1.5">`+
+      `<title>${svgEsc(parts[0].nom)} : ${svgEsc(fmt(parts[0].val))} (100%)</title></circle></svg>`;
+  }
+  let a0=-Math.PI/2, paths='';
+  parts.forEach(p=>{
+    const a1=a0+(p.val/total)*2*Math.PI;
+    const x1=CX+R*Math.cos(a0), y1=CY+R*Math.sin(a0);
+    const x2=CX+R*Math.cos(a1), y2=CY+R*Math.sin(a1);
+    const large=(a1-a0)>Math.PI?1:0;
+    const pct=Math.round(p.val/total*100);
+    paths+=`<path d="M${CX},${CY} L${x1},${y1} A${R},${R} 0 ${large},1 ${x2},${y2} Z" `+
+      `fill="${p.couleur}" opacity="0.9" stroke="#fff" stroke-width="1.5">`+
+      `<title>${svgEsc(p.nom)} : ${svgEsc(fmt(p.val))} (${pct}%)</title></path>`;
+    a0=a1;
+  });
+  return `<svg viewBox="0 0 ${SZ} ${SZ}" width="${SZ}" height="${SZ}" xmlns="http://www.w3.org/2000/svg" style="flex-shrink:0">${paths}</svg>`;
+}
+
+function renderPaysVentes(){
+  const elGraphe=document.getElementById('pays-camembert');
+  const elListe=document.getElementById('pays-liste');
+  const elNote=document.getElementById('pays-note');
+  if(!elGraphe||!elListe)return;
+
+  const lignes=ventesParPays();
+  if(!lignes.length){
+    elGraphe.innerHTML='';
+    elListe.innerHTML='<div class="chart-empty" style="width:100%">Aucune vente sur la période</div>';
+    if(elNote)elNote.innerHTML='';
+    return;
+  }
+
+  // Un pays dont les remboursements dépassent les ventes afficherait un
+  // secteur négatif : il reste dans la liste, pas dans le camembert.
+  const positives=lignes.filter(l=>l.ht>0);
+  const visibles=positives.slice(0,PAYS_MAX_SECTEURS);
+  const reste=positives.slice(PAYS_MAX_SECTEURS);
+  const parts=visibles.map((l,i)=>({nom:nomPays(l.code),val:l.ht,couleur:platformColor(nomPays(l.code),i)}));
+  if(reste.length){
+    parts.push({nom:'Autres pays',val:reste.reduce((s,l)=>s+l.ht,0),
+                couleur:platformColor('autres pays',visibles.length)});
+  }
+  const totalHT=lignes.reduce((s,l)=>s+l.ht,0);
+  elGraphe.innerHTML=camembertPaysSVG(parts)||
+    '<div class="chart-empty" style="width:100%">Aucun chiffre d\'affaires positif</div>';
+
+  const couleurDe=code=>{
+    const i=visibles.findIndex(v=>v.code===code);
+    return i>=0?platformColor(nomPays(code),i):'var(--ivory3)';
+  };
+  const corps=lignes.map(l=>{
+    const pct=totalHT>0?Math.round(l.ht/totalHT*100):0;
+    return `<tr>
+      <td style="white-space:nowrap">
+        <span style="display:inline-block;width:8px;height:8px;border-radius:50%;background:${couleurDe(l.code)};margin-right:7px"></span>
+        <span style="margin-right:5px">${drapeauPays(l.code)}</span>${esc(nomPays(l.code))}</td>
+      <td style="text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap">${l.nb}</td>
+      <td style="text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap">${l.qte}</td>
+      <td style="text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap;color:var(--ink4)">${pct} %</td>
+      <td style="text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap;font-weight:600">${fmt(l.ht)}</td>
+    </tr>`;
+  }).join('');
+  elListe.innerHTML=`<table class="tbl" style="width:100%">
+    <thead><tr>
+      <th>Pays</th>
+      <th style="text-align:right">Ventes</th>
+      <th style="text-align:right">Articles</th>
+      <th style="text-align:right">Part</th>
+      <th style="text-align:right">CA HT</th>
+    </tr></thead><tbody>${corps}</tbody></table>`;
+
+  if(elNote){
+    const inconnu=lignes.find(l=>l.code===PAYS_INCONNU);
+    const nbPays=lignes.filter(l=>l.code!==PAYS_INCONNU).length;
+    const bouts=[`${nbPays} pays identifié${nbPays>1?'s':''} sur ${lignes.reduce((s,l)=>s+l.nb,0)} vente(s).`];
+    if(inconnu)bouts.push(`${inconnu.nb} vente(s) sans pays reconnaissable dans l'adresse de livraison — souvent des ventes directes saisies à la main.`);
+    elNote.textContent=bouts.join(' ');
+  }
+}
+
 // ── Légende interactive CA cumulé ──
 function onCaModeChange(){
   const mode=(document.querySelector('input[name="ca-mode"]:checked')||{}).value||'platform';
@@ -7409,6 +8546,7 @@ function renderStatsAll(){
   renderTopCategories();
   renderTopArticles();
   renderTopClients();
+  renderPaysVentes();
 }
 
 function renderHistoLegend(containerId, series){
@@ -10120,8 +11258,12 @@ ligne, vous est signalé — à vous de le supprimer ou non depuis le catalogue.
 <p>CA HT · Nombre de factures · Nombre d'articles vendus · Panier moyen · Remises accordées · Taux de remise moyen.</p>
 <h4>Graphes</h4>
 <p><strong>Donut</strong> — répartition CA par canal ou attribut. <strong>CA cumulé</strong> — courbes d'évolution par série. <strong>CA mensuel</strong> — histogramme empilé non cumulé. <strong>Activité</strong> — nombre de ventes et articles par mois. <strong>Tops</strong> — meilleurs articles, clients (CA et quantité), répartition par attribut.</p>
+<h4>Ventes par pays</h4>
+<p>En bas de page, un <strong>camembert</strong> et une <strong>liste détaillée</strong> : nombre de ventes, d'articles, part du chiffre d'affaires et CA HT par pays. La carte suit les filtres de la page.</p>
+<p>Le pays n'est pas un champ de saisie : il est <strong>lu dans l'adresse de livraison</strong>, renseignée automatiquement par les imports eBay et Etsy. Les noms français, anglais et les codes ISO sont reconnus. Une adresse où aucun pays n'apparaît est comptée en <strong>Indéterminé</strong> — le plus souvent vos ventes directes saisies à la main — plutôt que rattachée à un pays au hasard.</p>
+<p>Le camembert nomme les sept premiers pays et regroupe le reste sous « Autres pays » ; la liste, elle, les montre tous.</p>
 <h4>Export PDF</h4>
-<p>Le bouton <strong>Exporter PDF</strong> génère un rapport complet avec les filtres actifs, les KPIs, tous les graphes et les tops. S'ouvre dans un nouvel onglet pour impression.</p>`
+<p>Le bouton <strong>Exporter PDF</strong> génère un rapport complet avec les filtres actifs, les KPIs, tous les graphes et les tops. S'ouvre dans un nouvel onglet pour impression. La carte des ventes par pays n'y figure pas encore.</p>`
   },
   {
     icon:'📉', title:'Statistiques achats',
@@ -10259,6 +11401,16 @@ Store charge le même contenu.</p>
 <p>Une fois l'application chargée, elle fonctionne intégralement hors connexion. Le réseau ne
 sert qu'à vérifier les mises à jour.</p>
 
+<h4>E-reporting des ventes aux particuliers</h4>
+<p>Vos ventes à des particuliers ne donnent pas lieu à une facture électronique, mais à un <strong>e-reporting</strong> : la transmission périodique des bases hors taxes et de la TVA, sans détail nominatif. La carte calcule les <strong>périodes selon votre régime</strong>, ventile par taux et par jour, et produit un <strong>CSV</strong> ainsi qu'un <strong>récapitulatif imprimable</strong>.</p>
+<p>Un client est réputé professionnel dès que sa fiche porte un SIRET ou un numéro de TVA ; ses factures sont alors exclues de l'e-reporting, et la raison vous est affichée.</p>
+
+<h4>Facture électronique — export UBL 2.1</h4>
+<p>Vos ventes à des <strong>professionnels</strong> doivent circuler au format structuré, via une plateforme agréée par la DGFiP. NesFactura produit le fichier, votre plateforme l'achemine : <strong>NesFactura n'est pas une plateforme agréée</strong> et n'a pas à l'être.</p>
+<p>Le format produit est <strong>UBL 2.1 en profil EN 16931</strong>. Un bouton <strong>XML</strong> figure sur chaque facture de vente, et cette carte dresse l'état de conformité de l'exercice.</p>
+<p>Le <strong>contrôle avant export</strong> sépare deux niveaux. Les points <em>bloquants</em> feraient refuser la facture : un devis au lieu d'une facture, un émetteur sans SIRET, une ligne sans désignation, une adresse sans code postal. Les points <em>à vérifier</em> n'empêchent pas l'envoi — une adresse client incomplète, un client réputé particulier.</p>
+<p class="doc-note">Si vos factures sont à 0 % de TVA, renseignez le <strong>régime de TVA</strong> dans Paramètres. La franchise en base et le taux zéro produisent deux codes fiscaux différents, et l'export refuse de partir tant que le choix n'est pas fait.</p>
+
 <h4>Données de démonstration</h4>
 <p>Au premier lancement, l'application s'ouvre sur un catalogue vide : créez votre premier article, ou importez directement un export eBay, Etsy ou PayPal depuis <strong>Données</strong>.</p>`
   },
@@ -10288,6 +11440,40 @@ un bandeau vous propose de l'appliquer \u2014 vous choisissez le moment.
 Vos donn\u00e9es ne sont jamais affect\u00e9es : elles restent sur votre appareil et sont
 migr\u00e9es automatiquement si le format \u00e9volue.
 </p>
+
+<h4>1.14.3 &mdash; 9 décembre 2026</h4>
+<p><strong>Facture électronique et e-reporting</strong></p>
+<p>À partir de septembre 2027, les TPE et micro-entreprises devront transmettre leurs factures
+entre professionnels au format structuré, et déclarer leurs ventes aux particuliers par
+e-reporting. NesFactura prépare les deux. Il n'est pas une plateforme agréée et n'a pas à
+l'être : la réglementation distingue le logiciel qui produit la facture de l'opérateur qui
+la transmet. Vous restez libre de votre plateforme.</p>
+<ul>
+<li><strong>E-reporting des ventes aux particuliers</strong>, dans Données : périodes calculées
+selon votre régime, bases hors taxes et TVA ventilées par taux et par jour, export CSV et
+récapitulatif imprimable. Les clients professionnels en sont exclus, avec la raison affichée</li>
+<li><strong>Export UBL 2.1 en profil EN 16931</strong>, l'un des trois formats admis avec le CII
+et Factur-X. Un bouton sur chaque facture de vente, et un tableau de conformité par exercice</li>
+<li><strong>Un contrôle avant export</strong> qui distingue ce qui serait refusé par votre
+plateforme de ce qui mérite seulement un coup d'œil. En pratique, ce n'est jamais le XML qui
+bloque, c'est le SIRET du client qu'on n'a jamais saisi</li>
+<li><strong>Un réglage « Régime de TVA »</strong>, dans Paramètres. Il n'a pas de valeur par
+défaut et n'est consulté qu'à 0 % : la franchise en base et le taux zéro sont deux régimes
+distincts, et un mauvais code fiscal passe inaperçu jusqu'au rejet</li>
+<li>Les codes d'unité et de catégorie de TVA sont déduits de ce que vous saisissez déjà, sans
+champ supplémentaire</li>
+</ul>
+<p><strong>Ventes par pays</strong></p>
+<ul>
+<li>Une <strong>carte en bas des statistiques ventes</strong> : camembert et liste détaillée,
+avec le nombre de ventes, d'articles, la part et le chiffre d'affaires par pays</li>
+<li>Le pays est <strong>lu dans l'adresse de livraison</strong>, quelle que soit sa forme —
+eBay, Etsy ou saisie libre. Une adresse où aucun pays n'est reconnaissable est comptée comme
+indéterminée plutôt que rattachée au hasard</li>
+<li><strong>Correction</strong> : la colonne « Pays livraison » du modèle d'import Excel était
+annoncée mais jamais lue, et la valeur silencieusement perdue. Elle complète désormais
+l'adresse de livraison</li>
+</ul>
 
 <h4>1.14.2 &mdash; 1er octobre 2026</h4>
 <p><strong>Rattachement des lignes par référence canal de vente</strong></p>
